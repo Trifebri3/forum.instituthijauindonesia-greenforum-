@@ -125,8 +125,9 @@
                                 {{ auth()->user()->isFollowing($peer['user_id']) ? 'Following' : 'Follow' }}
                             </button>
                         </form>
-                        <a href="{{ route('messages.thread', $peer['user_id']) }}" class="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">
-                            Chat
+                        <a href="{{ route('messages.thread', $peer['user_id']) }}" class="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold inline-flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/></svg>
+                            <span>Ajak Ngobrol</span>
                         </a>
                     </div>
                 </div>
@@ -156,9 +157,17 @@
     const peersData = @json($peers);
 
     const radarMap = L.map('radar-map').setView([mapLat, mapLng], 11);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap'
+    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
     }).addTo(radarMap);
+
+    const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri'
+    });
+
+    L.control.layers({ 'Peta Jalan': osmLayer, 'Satelit': satLayer }).addTo(radarMap);
 
     L.circle([mapLat, mapLng], {
         color: '#059669',
@@ -167,12 +176,24 @@
         radius: radiusMeters
     }).addTo(radarMap);
 
+    const chatBaseUrl = @json(url('/messages'));
+    const profileBaseUrl = @json(url('/u'));
+
     peersData.forEach((p) => {
         if (p.lat_rounded && p.lng_rounded) {
             const distLabel = p.distance_km !== null ? ('~' + p.distance_km + ' km') : '';
+            const popupHtml =
+                '<div style="font-family:Plus Jakarta Sans,sans-serif;min-width:160px;">' +
+                    '<div style="font-weight:800;font-size:13px;color:#0f172a;">' + p.name + '</div>' +
+                    '<div style="font-size:11px;color:#64748b;margin:2px 0 8px;">' + (p.city || 'Indonesia') + ' ' + distLabel + '</div>' +
+                    '<div style="display:flex;gap:6px;">' +
+                        '<a href="' + chatBaseUrl + '/' + p.user_id + '" style="flex:1;text-align:center;background:#059669;color:#fff;padding:5px 10px;border-radius:9999px;font-size:11px;font-weight:700;text-decoration:none;">Ajak Ngobrol</a>' +
+                        '<a href="' + profileBaseUrl + '/' + p.username + '" style="text-align:center;background:#f1f5f9;color:#334155;padding:5px 10px;border-radius:9999px;font-size:11px;font-weight:700;text-decoration:none;">Profil</a>' +
+                    '</div>' +
+                '</div>';
             L.marker([p.lat_rounded, p.lng_rounded])
                 .addTo(radarMap)
-                .bindPopup('<strong>' + p.name + '</strong><br>' + (p.city || '') + ' ' + distLabel);
+                .bindPopup(popupHtml);
         }
     });
 
