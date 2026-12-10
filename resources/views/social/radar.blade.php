@@ -157,9 +157,9 @@
     const peersData = @json($peers);
 
     const radarMap = L.map('radar-map').setView([mapLat, mapLng], 11);
-    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
+        attribution: 'Tiles &copy; Esri'
     }).addTo(radarMap);
 
     const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -167,7 +167,7 @@
         attribution: 'Tiles &copy; Esri'
     });
 
-    L.control.layers({ 'Peta Jalan': osmLayer, 'Satelit': satLayer }).addTo(radarMap);
+    L.control.layers({ 'Peta Jalan': streetLayer, 'Satelit': satLayer }).addTo(radarMap);
 
     L.circle([mapLat, mapLng], {
         color: '#059669',
