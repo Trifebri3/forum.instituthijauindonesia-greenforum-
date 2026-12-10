@@ -108,4 +108,74 @@ class ForumStandaloneTest extends TestCase
             ->assertOk()
             ->assertSee('Gerakan Hijau 2026');
     }
+
+    public function test_admin_program_auto_becomes_community_admin_and_social_features_work(): void
+    {
+        \App\Http\Controllers\ForumController::ensureDefaultCommunities();
+
+        Http::fake([
+            '*/api/sso/validate' => Http::response([
+                'status' => 'success',
+                'user' => [
+                    'id' => 202,
+                    'name' => 'Admin Program Hijau',
+                    'email' => 'admin.program@instituthijauindonesia.or.id',
+                    'avatar' => 'https://program.instituthijauindonesia.or.id/storage/profile_photos/admin.webp',
+                    'is_verified' => true,
+                    'role' => 'Admin Program',
+                    'managed_program_ids' => [1, 2],
+                ],
+            ], 200),
+        ]);
+
+        $this->get('/sso/callback?token=admin-program-sso-token')
+            ->assertRedirect(route('forum.index'));
+
+        $adminProgram = User::where('email', 'admin.program@instituthijauindonesia.or.id')->firstOrFail();
+        $this->assertTrue($adminProgram->isCommunityAdmin());
+        $this->assertTrue($adminProgram->is_verified);
+        $this->assertNotEmpty($adminProgram->avatar_url);
+
+        // Admin Program bisa langsung membuat komunitas baru
+        $this->post(route('communities.store'), [
+            'name' => 'Komunitas Aksi Pesisir',
+            'category' => 'Climate & Environment',
+            'description' => 'Kolaborasi rehabilitasi mangrove.',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('communities', ['name' => 'Komunitas Aksi Pesisir']);
+
+        // Posting topik dengan #hashtag dan Polling
+        $this->post(route('forum.discussion.store'), [
+            'title' => 'Bebas Plastik Kampus',
+            'content' => 'Mari dukung gerakan #ZeroWaste dan #ClimateAction.',
+            'poll_question' => 'Setuju kampus bebas plastik sekali pakai?',
+            'poll_options' => ['Sangat Setuju', 'Setuju Bertahap'],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('hashtags', ['slug' => 'zerowaste']);
+        $this->assertDatabaseHas('hashtags', ['slug' => 'climateaction']);
+        $this->assertDatabaseHas('polls', ['question' => 'Setuju kampus bebas plastik sekali pakai?']);
+
+        // Follow & DM ke user lain
+        $peer = User::create([
+            'name' => 'Peserta Biasa',
+            'email' => 'peer@instituthijauindonesia.or.id',
+            'password' => Hash::make('secret123'),
+        ]);
+
+        $this->post(route('users.follow', $peer->id))->assertRedirect();
+        $this->assertTrue($adminProgram->isFollowing($peer->id));
+
+        $this->post(route('messages.send', $peer->id), [
+            'body' => 'Halo, mari kolaborasi di komunitas!',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('direct_messages', ['recipient_id' => $peer->id]);
+
+        // Halaman Explore, Communities, Profile & Messages tampil sukses
+        $this->get(route('explore'))->assertOk();
+        $this->get(route('communities.index'))->assertOk();
+        $this->get(route('profile.show', $adminProgram->username))->assertOk();
+        $this->get(route('messages.index'))->assertOk();
+    }
 }

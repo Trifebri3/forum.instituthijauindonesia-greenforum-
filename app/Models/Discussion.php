@@ -4,12 +4,23 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class Discussion extends Model
 {
-    protected $fillable = ['user_id', 'repost_of_id', 'title', 'slug', 'content', 'image_path', 'shares_count'];
+    protected $fillable = [
+        'user_id', 'repost_of_id', 'community_id', 'title', 'slug',
+        'content', 'image_path', 'is_pinned', 'shares_count', 'views_count',
+    ];
+
+    protected $casts = [
+        'is_pinned' => 'boolean',
+        'shares_count' => 'integer',
+        'views_count' => 'integer',
+    ];
 
     protected static function booted(): void
     {
@@ -28,6 +39,11 @@ class Discussion extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function community(): BelongsTo
+    {
+        return $this->belongsTo(Community::class);
     }
 
     public function originalDiscussion(): BelongsTo
@@ -58,6 +74,21 @@ class Discussion extends Model
     public function reports(): HasMany
     {
         return $this->hasMany(DiscussionReport::class);
+    }
+
+    public function media(): HasMany
+    {
+        return $this->hasMany(DiscussionMedia::class)->orderBy('sort_order');
+    }
+
+    public function hashtags(): BelongsToMany
+    {
+        return $this->belongsToMany(Hashtag::class, 'discussion_hashtags');
+    }
+
+    public function poll(): HasOne
+    {
+        return $this->hasOne(Poll::class);
     }
 
     public function isFavoritedBy(?int $userId = null): bool

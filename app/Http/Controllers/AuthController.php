@@ -96,24 +96,52 @@ class AuthController extends Controller
             ? User::where('portal_user_id', $portalId)->orWhere('email', $email)->first()
             : User::where('email', $email)->first();
 
+        $portalBase = rtrim((string) config('services.portal.url', 'https://program.instituthijauindonesia.or.id'), '/');
+        $rawAvatar = $portalUser['avatar_url'] ?? $portalUser['avatar'] ?? null;
+        if (!empty($rawAvatar) && !str_starts_with((string) $rawAvatar, 'http')) {
+            $rawAvatar = $portalBase . '/storage/' . ltrim((string) $rawAvatar, '/');
+        }
+
+        $role = (string) ($portalUser['role'] ?? $portalUser['status'] ?? 'Peserta');
+        $managedIds = isset($portalUser['managed_program_ids']) && is_array($portalUser['managed_program_ids'])
+            ? $portalUser['managed_program_ids']
+            : ($user?->managed_program_ids ?? []);
+
+        $isAdminRole = in_array($role, ['Super Admin', 'Admin Program', 'Admin'], true);
+
         $attributes = [
             'portal_user_id' => $portalId ?? $user?->portal_user_id,
             'name' => (string) ($portalUser['name'] ?? 'Pengguna IHI'),
             'email' => $email,
-            'avatar_url' => $portalUser['avatar_url'] ?? $portalUser['avatar'] ?? $user?->avatar_url,
-            'is_verified' => (bool) ($portalUser['is_verified'] ?? $portalUser['verified'] ?? false),
+            'avatar_url' => $rawAvatar ?: $user?->avatar_url,
+            'is_verified' => (bool) ($portalUser['is_verified'] ?? $portalUser['verified'] ?? $isAdminRole),
             'is_forum_restricted' => (bool) ($portalUser['is_forum_restricted'] ?? false),
             'is_blocked' => (bool) ($portalUser['is_blocked'] ?? false),
-            'role' => (string) ($portalUser['role'] ?? $portalUser['status'] ?? 'Peserta'),
+            'role' => $role,
+            'managed_program_ids' => $managedIds,
         ];
 
         if ($user) {
             $user->update($attributes);
-            return $user->fresh();
+            $user = $user->fresh();
+        } else {
+            $attributes['password'] = Hash::make(Str::random(32));
+            $user = User::create($attributes);
         }
 
-        $attributes['password'] = Hash::make(Str::random(32));
-        return User::create($attributes);
+        // Admin Program & Super Admin otomatis menjadi Admin Komunitas di Green Forum
+        if ($user->isCommunityAdmin()) {
+            $communityIds = \App\Models\Community::pluck('id');
+            foreach ($communityIds as $cid) {
+                $user->communities()->syncWithoutDetaching([$cid => ['role' => 'admin']]);
+                \Illuminate\Support\Facades\DB::table('community_members')
+                    ->where('community_id', $cid)
+                    ->where('user_id', $user->id)
+                    ->update(['role' => 'admin']);
+            }
+        }
+
+        return $user;
     }
 
     public function processLocalLogin(Request $request)

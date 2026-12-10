@@ -36,6 +36,9 @@ class ForumNotification extends Model
             'reply' => "membalas komentar Anda di: \"{$title}\"",
             'reaction' => "menyukai diskusi Anda: \"{$title}\"",
             'repost' => "memposting ulang diskusi Anda: \"{$title}\"",
+            'mention' => "menyebut Anda dalam diskusi: \"{$title}\"",
+            'follow' => "mulai mengikuti Anda di Green Forum",
+            'message' => "mengirimkan pesan langsung baru kepada Anda",
             default => "berinteraksi di \"{$title}\"",
         };
     }

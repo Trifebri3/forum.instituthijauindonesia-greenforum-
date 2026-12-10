@@ -4,12 +4,20 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ForumController;
 use App\Http\Controllers\ModerationController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\SocialController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [ForumController::class, 'index'])->name('forum.index');
 Route::get('/forum', [ForumController::class, 'index']);
 Route::get('/forum/topic/{slugOrId}', [ForumController::class, 'showPublicTopic'])->name('forum.public.show');
 Route::post('/forum/discussion/{id}/share', [ForumController::class, 'recordShare'])->name('forum.discussion.share');
+
+// Explore, Hashtags, Communities & Public Profiles
+Route::get('/explore', [SocialController::class, 'explore'])->name('explore');
+Route::get('/hashtag/{slug}', [SocialController::class, 'hashtag'])->name('hashtag.show');
+Route::get('/communities', [SocialController::class, 'communities'])->name('communities.index');
+Route::get('/communities/{slug}', [SocialController::class, 'showCommunity'])->name('communities.show');
+Route::get('/u/{username}', [SocialController::class, 'profile'])->name('profile.show');
 
 // SSO & Auth Routes
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -27,7 +35,18 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/forum/discussion/{id}/repost', [ForumController::class, 'repostDiscussion'])->name('forum.discussion.repost');
     Route::post('/forum/discussion/{id}/favorite', [ForumController::class, 'toggleFavorite'])->name('forum.discussion.favorite');
     Route::post('/forum/discussion/{id}/report', [ForumController::class, 'reportDiscussion'])->name('forum.discussion.report');
+    Route::post('/forum/discussion/{id}/pin', [ForumController::class, 'togglePin'])->name('forum.discussion.pin');
+    Route::post('/forum/poll/{pollId}/vote', [ForumController::class, 'votePoll'])->name('forum.poll.vote');
     Route::delete('/forum/discussion/{id}', [ForumController::class, 'destroyDiscussion'])->name('forum.discussion.destroy');
+
+    // Follow, Communities & Direct Messages
+    Route::post('/profile/update', [SocialController::class, 'updateProfile'])->name('profile.update');
+    Route::post('/u/{userId}/follow', [SocialController::class, 'toggleFollow'])->name('users.follow');
+    Route::post('/communities', [SocialController::class, 'storeCommunity'])->name('communities.store');
+    Route::post('/communities/{id}/join', [SocialController::class, 'toggleJoinCommunity'])->name('communities.join');
+    Route::get('/messages', [SocialController::class, 'messages'])->name('messages.index');
+    Route::get('/messages/{peerId}', [SocialController::class, 'messages'])->name('messages.thread');
+    Route::post('/messages/{peerId}', [SocialController::class, 'sendMessage'])->name('messages.send');
 
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

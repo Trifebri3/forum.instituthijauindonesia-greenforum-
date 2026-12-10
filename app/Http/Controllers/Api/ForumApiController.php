@@ -4,11 +4,20 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\ForumController;
+use App\Models\Community;
+use App\Models\DirectMessage;
 use App\Models\Discussion;
 use App\Models\DiscussionComment;
 use App\Models\DiscussionReaction;
+use App\Models\ForumNotification;
+use App\Models\Hashtag;
+use App\Models\PollOption;
+use App\Models\PollVote;
+use App\Models\User;
 use App\Services\ForumJwtService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 class ForumApiController extends Controller
@@ -22,9 +31,6 @@ class ForumApiController extends Controller
         ]);
     }
 
-    /**
-     * Tukar one-time SSO token dari Portal menjadi JWT Bearer token untuk API/SPA client.
-     */
     public function ssoExchange(Request $request, ForumJwtService $jwtService)
     {
         $validated = $request->validate([
@@ -69,23 +75,76 @@ class ForumApiController extends Controller
                 'id' => $user->id,
                 'portal_user_id' => $user->portal_user_id,
                 'name' => $user->name,
+                'username' => $user->username,
                 'email' => $user->email,
+                'avatar_url' => $user->avatar_url,
                 'role' => $user->role,
                 'is_verified' => $user->is_verified,
+                'is_community_admin' => $user->isCommunityAdmin(),
+            ],
+        ]);
+    }
+
+    public function me()
+    {
+        $user = auth()->user();
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'id' => $user->id,
+                'portal_user_id' => $user->portal_user_id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'avatar_url' => $user->avatar_url,
+                'bio' => $user->bio,
+                'role' => $user->role,
+                'is_verified' => $user->is_verified,
+                'is_community_admin' => $user->isCommunityAdmin(),
+                'followers_count' => $user->followers()->count(),
+                'following_count' => $user->following()->count(),
+                'unread_notifications' => $user->unreadNotificationsCount(),
+                'unread_messages' => $user->unreadMessagesCount(),
             ],
         ]);
     }
 
     public function listDiscussions(Request $request)
     {
-        $discussions = Discussion::with(['user:id,portal_user_id,name,avatar_url,is_verified,role'])
-            ->withCount(['comments', 'reactions', 'reposts'])
-            ->latest()
-            ->paginate((int) $request->query('per_page', 15));
+        $feed = $request->query('feed', 'for_you');
+        $q = trim((string) $request->query('q', ''));
+        $hashtag = trim((string) $request->query('hashtag', ''));
+        $communityId = $request->query('community_id');
+
+        $query = Discussion::with([
+            'user:id,portal_user_id,name,username,avatar_url,is_verified,role',
+            'community:id,name,slug',
+            'hashtags:id,name,slug',
+            'media:id,discussion_id,file_path,media_type',
+            'poll.options',
+        ])->withCount(['comments', 'reactions', 'reposts']);
+
+        if ($q !== '') {
+            $query->where(fn ($sub) => $sub->where('title', 'like', "%{$q}%")->orWhere('content', 'like', "%{$q}%"));
+        }
+        if ($hashtag !== '') {
+            $query->whereHas('hashtags', fn ($h) => $h->where('slug', $hashtag));
+        }
+        if ($communityId) {
+            $query->where('community_id', (int) $communityId);
+        }
+        if ($feed === 'trending') {
+            $query->orderByRaw('(reactions_count * 2 + comments_count * 3 + shares_count * 2 + views_count) DESC');
+        } elseif ($feed === 'following' && auth()->check()) {
+            $ids = auth()->user()->following()->pluck('users.id');
+            $query->whereIn('user_id', $ids)->latest();
+        } else {
+            $query->latest();
+        }
 
         return response()->json([
             'status' => 'success',
-            'data' => $discussions,
+            'data' => $query->paginate((int) $request->query('per_page', 15)),
         ]);
     }
 
@@ -99,17 +158,22 @@ class ForumApiController extends Controller
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'content' => 'required|string|max:5000',
+            'community_id' => 'nullable|integer|exists:communities,id',
         ]);
 
         $discussion = Discussion::create([
             'user_id' => $user->id,
+            'community_id' => $validated['community_id'] ?? null,
             'title' => $validated['title'],
             'content' => $validated['content'],
         ]);
 
+        ForumController::syncHashtags($discussion, $validated['title'] . ' ' . $validated['content']);
+        ForumController::notifyMentions($discussion, $validated['content'], $user->id);
+
         return response()->json([
             'status' => 'success',
-            'data' => $discussion->load('user:id,portal_user_id,name,avatar_url,is_verified,role'),
+            'data' => $discussion->load(['user:id,portal_user_id,name,username,avatar_url,is_verified,role', 'hashtags:id,name,slug']),
         ], 201);
     }
 
@@ -165,9 +229,66 @@ class ForumApiController extends Controller
         ]);
     }
 
-    /**
-     * Webhook / Internal API dari Portal untuk sinkronisasi status user (blokir/restrict/verifikasi).
-     */
+    public function toggleFollow(int $userId)
+    {
+        $me = auth()->user();
+        if ($me->id === $userId) {
+            return response()->json(['status' => 'error', 'message' => 'Tidak dapat follow diri sendiri.'], 422);
+        }
+        $target = User::findOrFail($userId);
+
+        if ($me->isFollowing($target->id)) {
+            $me->following()->detach($target->id);
+            $following = false;
+        } else {
+            $me->following()->syncWithoutDetaching([$target->id]);
+            $following = true;
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'following' => $following,
+            'followers_count' => $target->followers()->count(),
+        ]);
+    }
+
+    public function listCommunities()
+    {
+        ForumController::ensureDefaultCommunities();
+        return response()->json([
+            'status' => 'success',
+            'data' => Community::withCount(['members', 'discussions'])->orderBy('name')->get(),
+        ]);
+    }
+
+    public function trendingHashtags()
+    {
+        return response()->json([
+            'status' => 'success',
+            'data' => Hashtag::orderByDesc('posts_count')->take(15)->get(),
+        ]);
+    }
+
+    public function sendMessage(Request $request, int $peerId)
+    {
+        $validated = $request->validate(['body' => 'required|string|max:2000']);
+        $peer = User::findOrFail($peerId);
+
+        $msg = DirectMessage::create([
+            'sender_id' => auth()->id(),
+            'recipient_id' => $peer->id,
+            'body' => $validated['body'],
+        ]);
+
+        ForumNotification::create([
+            'user_id' => $peer->id,
+            'actor_id' => auth()->id(),
+            'type' => 'message',
+        ]);
+
+        return response()->json(['status' => 'success', 'data' => $msg], 201);
+    }
+
     public function syncUserFromPortal(Request $request)
     {
         $apiKey = (string) config('services.portal.api_key');
@@ -180,14 +301,20 @@ class ForumApiController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email',
             'avatar_url' => 'nullable|string',
+            'avatar' => 'nullable|string',
             'is_verified' => 'nullable|boolean',
             'is_forum_restricted' => 'nullable|boolean',
             'is_blocked' => 'nullable|boolean',
             'role' => 'nullable|string|max:50',
+            'managed_program_ids' => 'nullable|array',
         ]);
 
         $user = AuthController::syncPortalUser($validated);
 
-        return response()->json(['status' => 'success', 'user_id' => $user->id]);
+        return response()->json([
+            'status' => 'success',
+            'user_id' => $user->id,
+            'is_community_admin' => $user->isCommunityAdmin(),
+        ]);
     }
 }
