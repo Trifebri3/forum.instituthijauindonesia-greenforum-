@@ -122,6 +122,15 @@ class AuthController extends Controller
         ];
 
         if ($user) {
+            if (empty($user->username)) {
+                $base = substr(Str::slug((string) ($portalUser['name'] ?? $user->name), '') ?: 'user', 0, 24);
+                $candidate = $base;
+                $i = 1;
+                while (User::where('username', $candidate)->where('id', '!=', $user->id)->exists()) {
+                    $candidate = $base . $i++;
+                }
+                $attributes['username'] = $candidate;
+            }
             $user->update($attributes);
             $user = $user->fresh();
         } else {
