@@ -118,6 +118,11 @@ class MigratePortalForumData extends Command
         $discussionMap = [];
         $commentMap = [];
 
+        $existingUsersByPortalId = User::whereNotNull('portal_user_id')->get()->keyBy('portal_user_id');
+        $existingUsersByEmail = User::all()->keyBy(fn (User $u) => strtolower($u->email));
+        $usedUsernames = User::whereNotNull('username')->pluck('username')->flip()->all();
+        $defaultHashedPassword = Hash::make(Str::random(32));
+
         DB::transaction(function () use (
             $portalUsers,
             $portalProfiles,
@@ -128,6 +133,10 @@ class MigratePortalForumData extends Command
             $piagamByUser,
             $portalBaseUrl,
             $allCommunityIds,
+            $existingUsersByPortalId,
+            $existingUsersByEmail,
+            &$usedUsernames,
+            $defaultHashedPassword,
             $portalDiscussions,
             $portalComments,
             $portalReactions,
@@ -137,6 +146,10 @@ class MigratePortalForumData extends Command
             &$discussionMap,
             &$commentMap
         ) {
+            $now = now();
+            $rowsToUpsert = [];
+            $communityAdminEmails = [];
+
             foreach ($portalUsers as $pu) {
                 $profilePhoto = $portalProfiles->get($pu->id);
                 $avatarUrl = null;
@@ -198,51 +211,72 @@ class MigratePortalForumData extends Command
                 }
                 $isAlumni = collect($badges)->contains('is_alumni', true);
 
-                $local = User::where('portal_user_id', $pu->id)->orWhere('email', $pu->email)->first();
-                if (!$local) {
-                    $local = User::create([
-                        'portal_user_id' => $pu->id,
-                        'name' => $pu->name,
-                        'email' => $pu->email,
-                        'avatar_url' => $avatarUrl,
-                        'is_verified' => $isVerified,
-                        'is_alumni' => $isAlumni,
-                        'is_forum_restricted' => (bool) ($pu->is_forum_restricted ?? false),
-                        'is_blocked' => (bool) ($pu->is_blocked ?? false),
-                        'role' => $role,
-                        'program_badges' => $badges,
-                        'password' => Hash::make(Str::random(32)),
-                    ]);
-                } else {
-                    $updateData = [
-                        'portal_user_id' => $pu->id,
-                        'name' => $pu->name,
-                        'avatar_url' => $avatarUrl ?? $local->avatar_url,
-                        'is_verified' => $isVerified || $local->is_verified,
-                        'is_alumni' => $isAlumni,
-                        'is_forum_restricted' => (bool) ($pu->is_forum_restricted ?? false),
-                        'is_blocked' => (bool) ($pu->is_blocked ?? false),
-                        'role' => $role,
-                        'program_badges' => $badges,
-                    ];
-                    if (empty($local->username)) {
-                        $base = substr(Str::slug((string) $pu->name, '') ?: 'user', 0, 24);
-                        $candidate = $base;
-                        $i = 1;
-                        while (User::where('username', $candidate)->where('id', '!=', $local->id)->exists()) {
-                            $candidate = $base . $i++;
-                        }
-                        $updateData['username'] = $candidate;
+                $emailKey = strtolower((string) $pu->email);
+                $local = $existingUsersByPortalId->get($pu->id) ?? $existingUsersByEmail->get($emailKey);
+                $username = $local?->username;
+                if (empty($username)) {
+                    $base = substr(Str::slug((string) $pu->name, '') ?: 'user', 0, 24);
+                    $candidate = $base;
+                    $i = 1;
+                    while (isset($usedUsernames[$candidate])) {
+                        $candidate = $base . $i++;
                     }
-                    $local->update($updateData);
+                    $username = $candidate;
+                    $usedUsernames[$username] = true;
                 }
 
-                if ($local->isCommunityAdmin()) {
+                $rowsToUpsert[] = [
+                    'portal_user_id' => $pu->id,
+                    'name' => $pu->name,
+                    'username' => $username,
+                    'email' => $pu->email,
+                    'avatar_url' => $avatarUrl ?: $local?->avatar_url,
+                    'is_verified' => ($isVerified || (bool) $local?->is_verified) ? 1 : 0,
+                    'is_alumni' => $isAlumni ? 1 : 0,
+                    'is_forum_restricted' => !empty($pu->is_forum_restricted) ? 1 : 0,
+                    'is_blocked' => !empty($pu->is_blocked) ? 1 : 0,
+                    'role' => $role,
+                    'program_badges' => json_encode($badges, JSON_UNESCAPED_UNICODE),
+                    'password' => $local?->password ?: $defaultHashedPassword,
+                    'created_at' => $local?->created_at ?? $now,
+                    'updated_at' => $now,
+                ];
+
+                if ($isAdminRole) {
+                    $communityAdminEmails[] = $emailKey;
+                }
+            }
+
+            foreach (array_chunk($rowsToUpsert, 500) as $chunk) {
+                DB::table('users')->upsert(
+                    $chunk,
+                    ['email'],
+                    ['portal_user_id', 'name', 'username', 'avatar_url', 'is_verified', 'is_alumni', 'is_forum_restricted', 'is_blocked', 'role', 'program_badges', 'updated_at']
+                );
+            }
+
+            $userMap = DB::table('users')
+                ->whereNotNull('portal_user_id')
+                ->pluck('id', 'portal_user_id')
+                ->all();
+
+            if (!empty($communityAdminEmails) && $allCommunityIds->isNotEmpty()) {
+                $adminIds = DB::table('users')->whereIn('email', $communityAdminEmails)->pluck('id');
+                $cmRows = [];
+                foreach ($adminIds as $aid) {
                     foreach ($allCommunityIds as $cid) {
-                        $local->communities()->syncWithoutDetaching([$cid => ['role' => 'admin']]);
+                        $cmRows[] = [
+                            'community_id' => $cid,
+                            'user_id' => $aid,
+                            'role' => 'admin',
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ];
                     }
                 }
-                $userMap[$pu->id] = $local->id;
+                foreach (array_chunk($cmRows, 500) as $cmChunk) {
+                    DB::table('community_members')->upsert($cmChunk, ['community_id', 'user_id'], ['role', 'updated_at']);
+                }
             }
 
             // Pass 1: discussions tanpa repost_of_id
