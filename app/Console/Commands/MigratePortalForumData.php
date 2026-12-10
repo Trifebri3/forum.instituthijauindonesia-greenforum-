@@ -69,7 +69,7 @@ class MigratePortalForumData extends Command
                     'programs.id as program_id',
                     DB::raw('COALESCE(programs.name, alumni_programs.name) as program_name'),
                     'programs.theme_color',
-                    'user_alumni.graduation_year'
+                    'alumni_programs.year as graduation_year'
                 )
                 ->get()
                 ->groupBy('user_id');
