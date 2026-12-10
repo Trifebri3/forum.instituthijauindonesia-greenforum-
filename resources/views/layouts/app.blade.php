@@ -32,6 +32,18 @@
           imagePreviews: []
       }">
 
+    <!-- Smooth Page Transition & Loading Overlay -->
+    <div id="gf-page-loader" class="fixed inset-0 z-50 bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3 transition-opacity duration-300 opacity-0 pointer-events-none">
+        <img src="{{ asset('images/logogreenforum.webp') }}" alt="Green Forum" width="64" height="64" class="w-16 h-16 rounded-2xl object-contain animate-pulse">
+        <div class="text-center leading-tight">
+            <div class="text-base font-black tracking-tight text-slate-900">Green Forum</div>
+            <div class="text-[11px] font-bold text-emerald-700 tracking-wide mt-0.5">Connect · Discuss · Collaborate</div>
+        </div>
+        <div class="w-28 h-1 bg-slate-100 rounded-full overflow-hidden mt-1">
+            <div class="h-full w-1/2 bg-emerald-600 rounded-full animate-[pulse_1s_ease-in-out_infinite]"></div>
+        </div>
+    </div>
+
     <!-- Floating Toast -->
     <div id="thread-toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
         <div class="bg-slate-950/95 backdrop-blur-md text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 border border-slate-800">
@@ -46,16 +58,9 @@
     <header class="sticky top-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
         <div class="max-w-7xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
-                <a href="{{ route('forum.index') }}" class="flex items-center gap-2.5 group">
-                    <img src="{{ asset('images/logogreenforum.webp') }}" alt="Logo Green Forum" width="36" height="36" class="h-9 w-9 rounded-xl object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                    <div style="display: none;" class="w-9 h-9 rounded-xl bg-emerald-700 text-white font-black text-xs items-center justify-center">IHI</div>
-                    <div class="leading-tight">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-sm sm:text-base font-black tracking-tight text-slate-900">Green Forum</span>
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        </div>
-                        <span class="text-[10px] font-bold text-emerald-700 block tracking-wide">Connect · Discuss · Collaborate</span>
-                    </div>
+                <a href="{{ route('forum.index') }}" class="flex items-center group" title="Green Forum">
+                    <img src="{{ asset('images/logogreenforum.webp') }}" alt="Green Forum" width="40" height="40" class="h-10 w-10 rounded-xl object-contain transition-transform duration-200 group-hover:scale-105" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <div style="display: none;" class="w-10 h-10 rounded-xl bg-emerald-700 text-white font-black text-xs items-center justify-center">GF</div>
                 </a>
 
                 <a href="{{ config('services.portal.url') }}/dashboard"
@@ -342,6 +347,24 @@
             toast.classList.remove('opacity-0', '-translate-y-2');
             setTimeout(() => toast.classList.add('opacity-0', '-translate-y-2'), 2600);
         }
+        // Smooth page transition loader saat berpindah halaman atau submit form
+        document.addEventListener('click', (e) => {
+            const link = e.target.closest('a[href]');
+            if (!link) return;
+            const href = link.getAttribute('href') || '';
+            if (href.startsWith('#') || link.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+            if (href.startsWith('/') || href.startsWith(window.location.origin)) {
+                const loader = document.getElementById('gf-page-loader');
+                if (loader) {
+                    loader.classList.remove('opacity-0', 'pointer-events-none');
+                }
+            }
+        });
+        window.addEventListener('pageshow', () => {
+            const loader = document.getElementById('gf-page-loader');
+            if (loader) loader.classList.add('opacity-0', 'pointer-events-none');
+        });
+
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('/sw.js').catch(() => {});
