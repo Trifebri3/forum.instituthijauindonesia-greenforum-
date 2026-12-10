@@ -34,17 +34,9 @@ class MigratePortalForumData extends Command
         $portalFavorites = $source->table('discussion_favorites')->orderBy('id')->get();
         $portalReports = $source->table('discussion_reports')->orderBy('id')->get();
 
-        $userIds = collect()
-            ->merge($portalDiscussions->pluck('user_id'))
-            ->merge($portalComments->pluck('user_id'))
-            ->merge($portalReactions->pluck('user_id'))
-            ->merge($portalFavorites->pluck('user_id'))
-            ->merge($portalReports->pluck('user_id'))
-            ->merge($portalReports->pluck('action_admin_id')->filter())
-            ->unique()
-            ->values();
-
-        $portalUsers = $source->table('users')->whereIn('id', $userIds)->get();
+        // Tarik SELURUH akun terdaftar di Portal agar semua user otomatis ada & bisa diakses di Green Forum
+        $portalUsers = $source->table('users')->orderBy('id')->get();
+        $userIds = $portalUsers->pluck('id');
         $portalProfiles = $source->getSchemaBuilder()->hasTable('user_profiles')
             ? $source->table('user_profiles')->whereIn('user_id', $userIds)->pluck('profile_photo_path', 'user_id')
             : collect();
@@ -55,7 +47,7 @@ class MigratePortalForumData extends Command
 
         if ($dryRun) {
             $this->table(['Entitas', 'Jumlah di Portal'], [
-                ['Users terkait forum', $portalUsers->count()],
+                ['Seluruh Akun Portal', $portalUsers->count()],
                 ['Discussions', $portalDiscussions->count()],
                 ['Comments', $portalComments->count()],
                 ['Reactions', $portalReactions->count()],
@@ -66,6 +58,9 @@ class MigratePortalForumData extends Command
             return self::SUCCESS;
         }
 
+        \App\Http\Controllers\ForumController::ensureDefaultCommunities();
+        $allCommunityIds = \App\Models\Community::pluck('id');
+
         $userMap = [];
         $discussionMap = [];
         $commentMap = [];
@@ -75,6 +70,7 @@ class MigratePortalForumData extends Command
             $portalProfiles,
             $verifiedUserIds,
             $portalBaseUrl,
+            $allCommunityIds,
             $portalDiscussions,
             $portalComments,
             $portalReactions,
@@ -97,7 +93,9 @@ class MigratePortalForumData extends Command
                         : $portalBaseUrl . '/storage/' . ltrim($pu->avatar, '/');
                 }
 
-                $isVerified = $verifiedUserIds->has($pu->id) || in_array($pu->status ?? '', ['Admin', 'Super Admin', 'Admin Program'], true);
+                $role = $pu->status ?? 'Peserta';
+                $isAdminRole = in_array($role, ['Admin', 'Super Admin', 'Admin Program'], true);
+                $isVerified = $verifiedUserIds->has($pu->id) || $isAdminRole;
 
                 $local = User::where('portal_user_id', $pu->id)->orWhere('email', $pu->email)->first();
                 if (!$local) {
@@ -109,19 +107,35 @@ class MigratePortalForumData extends Command
                         'is_verified' => $isVerified,
                         'is_forum_restricted' => (bool) ($pu->is_forum_restricted ?? false),
                         'is_blocked' => (bool) ($pu->is_blocked ?? false),
-                        'role' => $pu->status ?? 'Peserta',
+                        'role' => $role,
                         'password' => Hash::make(Str::random(32)),
                     ]);
                 } else {
-                    $local->update([
+                    $updateData = [
                         'portal_user_id' => $pu->id,
                         'name' => $pu->name,
                         'avatar_url' => $avatarUrl ?? $local->avatar_url,
                         'is_verified' => $isVerified || $local->is_verified,
                         'is_forum_restricted' => (bool) ($pu->is_forum_restricted ?? false),
                         'is_blocked' => (bool) ($pu->is_blocked ?? false),
-                        'role' => $pu->status ?? $local->role,
-                    ]);
+                        'role' => $role,
+                    ];
+                    if (empty($local->username)) {
+                        $base = substr(Str::slug((string) $pu->name, '') ?: 'user', 0, 24);
+                        $candidate = $base;
+                        $i = 1;
+                        while (User::where('username', $candidate)->where('id', '!=', $local->id)->exists()) {
+                            $candidate = $base . $i++;
+                        }
+                        $updateData['username'] = $candidate;
+                    }
+                    $local->update($updateData);
+                }
+
+                if ($local->isCommunityAdmin()) {
+                    foreach ($allCommunityIds as $cid) {
+                        $local->communities()->syncWithoutDetaching([$cid => ['role' => 'admin']]);
+                    }
                 }
                 $userMap[$pu->id] = $local->id;
             }
