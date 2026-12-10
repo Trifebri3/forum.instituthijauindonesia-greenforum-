@@ -21,10 +21,12 @@ use Illuminate\Support\Str;
     'bio',
     'location',
     'is_verified',
+    'is_alumni',
     'is_forum_restricted',
     'is_blocked',
     'role',
     'managed_program_ids',
+    'program_badges',
     'password',
 ])]
 #[Hidden(['password', 'remember_token'])]
@@ -55,9 +57,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_verified' => 'boolean',
+            'is_alumni' => 'boolean',
             'is_forum_restricted' => 'boolean',
             'is_blocked' => 'boolean',
             'managed_program_ids' => 'array',
+            'program_badges' => 'array',
         ];
     }
 

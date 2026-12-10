@@ -16,6 +16,7 @@ class SocialController extends Controller
     {
         ForumController::ensureDefaultCommunities();
         $q = trim((string) $request->query('q', ''));
+        $programFilter = trim((string) $request->query('program', ''));
 
         $trendingHashtags = Hashtag::orderByDesc('posts_count')->take(10)->get();
         $popularDiscussions = Discussion::with(['user', 'community', 'hashtags'])
@@ -25,16 +26,33 @@ class SocialController extends Controller
             ->take(10)
             ->get();
 
-        $suggestedUsers = User::where('is_blocked', false)
+        $allActiveUsers = User::where('is_blocked', false)
             ->when(auth()->check(), fn ($query) => $query->where('id', '!=', auth()->id()))
-            ->when($q !== '', fn ($query) => $query->where('name', 'like', "%{$q}%")->orWhere('username', 'like', "%{$q}%"))
+            ->when($q !== '', fn ($query) => $query->where(fn ($sub) => $sub->where('name', 'like', "%{$q}%")->orWhere('username', 'like', "%{$q}%")))
+            ->orderByDesc('is_alumni')
             ->orderByDesc('is_verified')
-            ->take(8)
             ->get();
+
+        $availablePrograms = $allActiveUsers
+            ->flatMap(fn (User $u) => collect($u->program_badges ?? [])->pluck('program_name'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
+        if ($programFilter !== '') {
+            $suggestedUsers = $allActiveUsers->filter(function (User $u) use ($programFilter) {
+                return collect($u->program_badges ?? [])->contains(function ($b) use ($programFilter) {
+                    return strcasecmp((string) ($b['program_name'] ?? ''), $programFilter) === 0;
+                });
+            })->values();
+        } else {
+            $suggestedUsers = $allActiveUsers->take(8);
+        }
 
         $communities = Community::withCount('members')->orderByDesc('members_count')->get();
 
-        return view('social.explore', compact('q', 'trendingHashtags', 'popularDiscussions', 'suggestedUsers', 'communities'));
+        return view('social.explore', compact('q', 'programFilter', 'availablePrograms', 'trendingHashtags', 'popularDiscussions', 'suggestedUsers', 'communities'));
     }
 
     public function hashtag(string $slug)

@@ -76,6 +76,9 @@
                     @if($disc->user->is_verified)
                         <svg class="w-4 h-4 text-sky-500 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     @endif
+                    @if($disc->user->is_alumni)
+                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[9px] font-black uppercase">Alumni</span>
+                    @endif
                     <span class="text-xs text-slate-400">&bull; {{ $disc->created_at?->diffForHumans(null, true) }}</span>
                     @if($disc->community)
                         <a href="{{ route('communities.show', $disc->community->slug) }}" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">{{ $disc->community->name }}</a>

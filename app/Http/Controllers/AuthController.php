@@ -107,7 +107,11 @@ class AuthController extends Controller
             ? $portalUser['managed_program_ids']
             : ($user?->managed_program_ids ?? []);
 
-        $isAdminRole = in_array($role, ['Super Admin', 'Admin Program', 'Admin'], true);
+        $isAdminRole = in_array($role, ['Super Admin', 'Admin Program', 'Event Admin', 'Admin'], true);
+        $programBadges = isset($portalUser['program_badges']) && is_array($portalUser['program_badges'])
+            ? $portalUser['program_badges']
+            : ($user?->program_badges ?? []);
+        $isAlumni = collect($programBadges)->contains('is_alumni', true) || (bool) ($portalUser['is_alumni'] ?? false);
 
         $attributes = [
             'portal_user_id' => $portalId ?? $user?->portal_user_id,
@@ -115,10 +119,12 @@ class AuthController extends Controller
             'email' => $email,
             'avatar_url' => $rawAvatar ?: $user?->avatar_url,
             'is_verified' => (bool) ($portalUser['is_verified'] ?? $portalUser['verified'] ?? $isAdminRole),
+            'is_alumni' => $isAlumni,
             'is_forum_restricted' => (bool) ($portalUser['is_forum_restricted'] ?? false),
             'is_blocked' => (bool) ($portalUser['is_blocked'] ?? false),
             'role' => $role,
             'managed_program_ids' => $managedIds,
+            'program_badges' => $programBadges,
         ];
 
         if ($user) {

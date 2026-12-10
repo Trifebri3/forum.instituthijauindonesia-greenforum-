@@ -307,6 +307,8 @@ class ForumApiController extends Controller
             'is_blocked' => 'nullable|boolean',
             'role' => 'nullable|string|max:50',
             'managed_program_ids' => 'nullable|array',
+            'program_badges' => 'nullable|array',
+            'is_alumni' => 'nullable|boolean',
         ]);
 
         $user = AuthController::syncPortalUser($validated);

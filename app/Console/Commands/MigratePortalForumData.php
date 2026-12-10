@@ -41,8 +41,58 @@ class MigratePortalForumData extends Command
             ? $source->table('user_profiles')->whereIn('user_id', $userIds)->pluck('profile_photo_path', 'user_id')
             : collect();
         $verifiedUserIds = $source->getSchemaBuilder()->hasTable('user_verifications')
-            ? $source->table('user_verifications')->whereIn('user_id', $userIds)->where('status', 'approved')->pluck('user_id')->flip()
+            ? $source->table('user_verifications')->whereIn('user_id', $userIds)->whereIn('status', ['verified', 'approved'])->pluck('user_id')->flip()
             : collect();
+
+        $spatieRolesByUser = collect();
+        if ($source->getSchemaBuilder()->hasTable('model_has_roles') && $source->getSchemaBuilder()->hasTable('roles')) {
+            $spatieRolesByUser = $source->table('model_has_roles')
+                ->join('roles', 'model_has_roles.role_id', '=', 'roles.id')
+                ->whereIn('model_has_roles.model_id', $userIds)
+                ->select('model_has_roles.model_id as user_id', 'roles.name as role_name')
+                ->get()
+                ->groupBy('user_id');
+        }
+
+        $alumniByUser = collect();
+        if ($source->getSchemaBuilder()->hasTable('user_alumni') && $source->getSchemaBuilder()->hasTable('alumni_programs')) {
+            $alumniByUser = $source->table('user_alumni')
+                ->leftJoin('alumni_programs', 'user_alumni.alumni_program_id', '=', 'alumni_programs.id')
+                ->leftJoin('programs', 'alumni_programs.program_id', '=', 'programs.id')
+                ->whereIn('user_alumni.user_id', $userIds)
+                ->where('user_alumni.verification_status', 'approved')
+                ->select(
+                    'user_alumni.user_id',
+                    'programs.id as program_id',
+                    DB::raw('COALESCE(programs.name, alumni_programs.name) as program_name'),
+                    'programs.theme_color',
+                    'user_alumni.graduation_year'
+                )
+                ->get()
+                ->groupBy('user_id');
+        }
+
+        $regsByUser = collect();
+        if ($source->getSchemaBuilder()->hasTable('registrations') && $source->getSchemaBuilder()->hasTable('programs')) {
+            $regsByUser = $source->table('registrations')
+                ->join('programs', 'registrations.program_id', '=', 'programs.id')
+                ->whereIn('registrations.user_id', $userIds)
+                ->select('registrations.user_id', 'programs.id as program_id', 'programs.name as program_name', 'programs.theme_color', 'registrations.status')
+                ->get()
+                ->groupBy('user_id');
+        }
+
+        $piagamByUser = collect();
+        if ($source->getSchemaBuilder()->hasTable('piagam_certificates') && $source->getSchemaBuilder()->hasTable('registrations')) {
+            $piagamByUser = $source->table('piagam_certificates')
+                ->join('registrations', 'piagam_certificates.participant_id', '=', 'registrations.id')
+                ->whereIn('registrations.user_id', $userIds)
+                ->where('piagam_certificates.status', 'published')
+                ->select('registrations.user_id', 'piagam_certificates.program_id')
+                ->get()
+                ->groupBy('user_id');
+        }
+
         $portalBaseUrl = rtrim((string) config('services.portal.url', 'https://program.instituthijauindonesia.or.id'), '/');
 
         if ($dryRun) {
@@ -69,6 +119,10 @@ class MigratePortalForumData extends Command
             $portalUsers,
             $portalProfiles,
             $verifiedUserIds,
+            $spatieRolesByUser,
+            $alumniByUser,
+            $regsByUser,
+            $piagamByUser,
             $portalBaseUrl,
             $allCommunityIds,
             $portalDiscussions,
@@ -93,9 +147,53 @@ class MigratePortalForumData extends Command
                         : $portalBaseUrl . '/storage/' . ltrim($pu->avatar, '/');
                 }
 
+                $userRoles = $spatieRolesByUser->get($pu->id, collect())->pluck('role_name')->all();
                 $role = $pu->status ?? 'Peserta';
-                $isAdminRole = in_array($role, ['Admin', 'Super Admin', 'Admin Program'], true);
+                foreach (['Super Admin', 'Admin Program', 'Event Admin', 'Admin'] as $priorityRole) {
+                    if (in_array($priorityRole, $userRoles, true)) {
+                        $role = $priorityRole;
+                        break;
+                    }
+                }
+                $isAdminRole = in_array($role, ['Admin', 'Super Admin', 'Admin Program', 'Event Admin'], true);
                 $isVerified = $verifiedUserIds->has($pu->id) || $isAdminRole;
+
+                // Bangun program_badges (Alumni / Official Peserta / Pendaftar)
+                $badges = [];
+                $seen = [];
+                foreach ($alumniByUser->get($pu->id, collect()) as $ar) {
+                    if (empty($ar->program_name)) {
+                        continue;
+                    }
+                    $key = strtolower(trim($ar->program_name));
+                    $seen[$key] = true;
+                    $badges[] = [
+                        'program_id' => $ar->program_id ? (int) $ar->program_id : null,
+                        'program_name' => $ar->program_name,
+                        'theme_color' => $ar->theme_color ?: '#059669',
+                        'role_label' => 'Alumni',
+                        'is_alumni' => true,
+                        'graduation_year' => $ar->graduation_year ? (string) $ar->graduation_year : null,
+                    ];
+                }
+                $piagamProgramIds = $piagamByUser->get($pu->id, collect())->pluck('program_id')->flip();
+                foreach ($regsByUser->get($pu->id, collect()) as $rr) {
+                    $key = strtolower(trim($rr->program_name));
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                    $isProgAlumni = $piagamProgramIds->has($rr->program_id);
+                    $badges[] = [
+                        'program_id' => (int) $rr->program_id,
+                        'program_name' => $rr->program_name,
+                        'theme_color' => $rr->theme_color ?: '#059669',
+                        'role_label' => $isProgAlumni ? 'Alumni' : ($rr->status === 'passed' ? 'Official Peserta' : 'Pendaftar'),
+                        'is_alumni' => $isProgAlumni,
+                        'graduation_year' => null,
+                    ];
+                }
+                $isAlumni = collect($badges)->contains('is_alumni', true);
 
                 $local = User::where('portal_user_id', $pu->id)->orWhere('email', $pu->email)->first();
                 if (!$local) {
@@ -105,9 +203,11 @@ class MigratePortalForumData extends Command
                         'email' => $pu->email,
                         'avatar_url' => $avatarUrl,
                         'is_verified' => $isVerified,
+                        'is_alumni' => $isAlumni,
                         'is_forum_restricted' => (bool) ($pu->is_forum_restricted ?? false),
                         'is_blocked' => (bool) ($pu->is_blocked ?? false),
                         'role' => $role,
+                        'program_badges' => $badges,
                         'password' => Hash::make(Str::random(32)),
                     ]);
                 } else {
@@ -116,9 +216,11 @@ class MigratePortalForumData extends Command
                         'name' => $pu->name,
                         'avatar_url' => $avatarUrl ?? $local->avatar_url,
                         'is_verified' => $isVerified || $local->is_verified,
+                        'is_alumni' => $isAlumni,
                         'is_forum_restricted' => (bool) ($pu->is_forum_restricted ?? false),
                         'is_blocked' => (bool) ($pu->is_blocked ?? false),
                         'role' => $role,
+                        'program_badges' => $badges,
                     ];
                     if (empty($local->username)) {
                         $base = substr(Str::slug((string) $pu->name, '') ?: 'user', 0, 24);

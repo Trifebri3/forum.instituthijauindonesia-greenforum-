@@ -182,4 +182,50 @@ class ForumStandaloneTest extends TestCase
         $this->get(route('profile.show', $adminProgram->username))->assertOk();
         $this->get(route('messages.index'))->assertOk();
     }
+
+    public function test_alumni_and_program_badges_display_and_same_program_search(): void
+    {
+        $alumniUser = User::create([
+            'name' => 'Alumni GLI Hebat',
+            'email' => 'alumni.gli@instituthijauindonesia.or.id',
+            'is_verified' => true,
+            'is_alumni' => true,
+            'role' => 'Alumni',
+            'program_badges' => [
+                [
+                    'program_id' => 11,
+                    'program_name' => 'Green Leadership Indonesia',
+                    'theme_color' => '#059669',
+                    'role_label' => 'Alumni',
+                    'is_alumni' => true,
+                    'graduation_year' => '2025',
+                ],
+            ],
+            'password' => Hash::make('secret123'),
+        ]);
+
+        $plainUser = User::create([
+            'name' => 'User Tanpa Program',
+            'email' => 'plain@example.com',
+            'is_verified' => false,
+            'is_alumni' => false,
+            'program_badges' => [],
+            'password' => Hash::make('secret123'),
+        ]);
+
+        $this->get(route('profile.show', $alumniUser->username))
+            ->assertOk()
+            ->assertSee('Alumni Program IHI')
+            ->assertSee('Green Leadership Indonesia');
+
+        $this->get(route('profile.show', $plainUser->username))
+            ->assertOk()
+            ->assertDontSee('Alumni Program IHI')
+            ->assertDontSee('Keanggotaan &amp; Lulusan Program', false);
+
+        $this->get(route('explore', ['program' => 'Green Leadership Indonesia']))
+            ->assertOk()
+            ->assertSee('Alumni GLI Hebat')
+            ->assertDontSee('User Tanpa Program');
+    }
 }
