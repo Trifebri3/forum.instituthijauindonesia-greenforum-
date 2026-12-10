@@ -6,9 +6,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#059669">
     <title>@yield('title', 'Green Forum | Institut Hijau Indonesia')</title>
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}">
-    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/icon-192.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}?v=2">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/icon-192.png') }}?v=2">
+    <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}?v=2">
     <link rel="manifest" href="{{ asset('manifest.json') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,7 +34,7 @@
 
     <!-- Smooth Page Transition & Loading Overlay -->
     <div id="gf-page-loader" class="fixed inset-0 z-50 bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3 transition-opacity duration-300 opacity-0 pointer-events-none">
-        <img src="{{ asset('images/logogreenforum.webp') }}" alt="Green Forum" width="64" height="64" class="w-16 h-16 rounded-2xl object-contain animate-pulse">
+        <img src="{{ asset('images/logogreenforum.webp') }}?v=2" alt="Green Forum" width="64" height="64" class="w-16 h-16 rounded-2xl object-contain animate-pulse">
         <div class="text-center leading-tight">
             <div class="text-base font-black tracking-tight text-slate-900">Green Forum</div>
             <div class="text-[11px] font-bold text-emerald-700 tracking-wide mt-0.5">Connect · Discuss · Collaborate</div>
@@ -59,7 +59,7 @@
         <div class="max-w-7xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <a href="{{ route('forum.index') }}" class="flex items-center group" title="Green Forum">
-                    <img src="{{ asset('images/logogreenforum.webp') }}" alt="Green Forum" width="40" height="40" class="h-10 w-10 rounded-xl object-contain transition-transform duration-200 group-hover:scale-105" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <img src="{{ asset('images/logogreenforum.webp') }}?v=2" alt="Green Forum" width="40" height="40" class="h-10 w-10 rounded-xl object-contain transition-transform duration-200 group-hover:scale-105" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     <div style="display: none;" class="w-10 h-10 rounded-xl bg-emerald-700 text-white font-black text-xs items-center justify-center">GF</div>
                 </a>
 
