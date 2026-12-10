@@ -265,7 +265,8 @@ class SocialController extends Controller
             })->orderBy('created_at')->get();
         }
 
-        return view('social.messages', compact('contacts', 'activePeer', 'thread'));
+        $isThreadView = !is_null($peerId);
+        return view('social.messages', compact('contacts', 'activePeer', 'thread', 'isThreadView'));
     }
 
     public function sendMessage(Request $request, int $peerId)
