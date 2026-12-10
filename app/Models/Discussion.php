@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 
 class Discussion extends Model
 {
-    protected $fillable = ['user_id', 'repost_of_id', 'title', 'slug', 'content', 'shares_count'];
+    protected $fillable = ['user_id', 'repost_of_id', 'title', 'slug', 'content', 'image_path', 'shares_count'];
 
     protected static function booted(): void
     {

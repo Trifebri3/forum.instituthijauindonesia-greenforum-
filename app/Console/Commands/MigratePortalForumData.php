@@ -45,6 +45,13 @@ class MigratePortalForumData extends Command
             ->values();
 
         $portalUsers = $source->table('users')->whereIn('id', $userIds)->get();
+        $portalProfiles = $source->getSchemaBuilder()->hasTable('user_profiles')
+            ? $source->table('user_profiles')->whereIn('user_id', $userIds)->pluck('profile_photo_path', 'user_id')
+            : collect();
+        $verifiedUserIds = $source->getSchemaBuilder()->hasTable('user_verifications')
+            ? $source->table('user_verifications')->whereIn('user_id', $userIds)->where('status', 'approved')->pluck('user_id')->flip()
+            : collect();
+        $portalBaseUrl = rtrim((string) config('services.portal.url', 'https://program.instituthijauindonesia.or.id'), '/');
 
         if ($dryRun) {
             $this->table(['Entitas', 'Jumlah di Portal'], [
@@ -65,6 +72,9 @@ class MigratePortalForumData extends Command
 
         DB::transaction(function () use (
             $portalUsers,
+            $portalProfiles,
+            $verifiedUserIds,
+            $portalBaseUrl,
             $portalDiscussions,
             $portalComments,
             $portalReactions,
@@ -75,17 +85,42 @@ class MigratePortalForumData extends Command
             &$commentMap
         ) {
             foreach ($portalUsers as $pu) {
+                $profilePhoto = $portalProfiles->get($pu->id);
+                $avatarUrl = null;
+                if (!empty($profilePhoto)) {
+                    $avatarUrl = str_starts_with($profilePhoto, 'http')
+                        ? $profilePhoto
+                        : $portalBaseUrl . '/storage/' . ltrim($profilePhoto, '/');
+                } elseif (!empty($pu->avatar)) {
+                    $avatarUrl = str_starts_with($pu->avatar, 'http')
+                        ? $pu->avatar
+                        : $portalBaseUrl . '/storage/' . ltrim($pu->avatar, '/');
+                }
+
+                $isVerified = $verifiedUserIds->has($pu->id) || in_array($pu->status ?? '', ['Admin', 'Super Admin', 'Admin Program'], true);
+
                 $local = User::where('portal_user_id', $pu->id)->orWhere('email', $pu->email)->first();
                 if (!$local) {
                     $local = User::create([
                         'portal_user_id' => $pu->id,
                         'name' => $pu->name,
                         'email' => $pu->email,
-                        'avatar_url' => $pu->avatar ?? null,
+                        'avatar_url' => $avatarUrl,
+                        'is_verified' => $isVerified,
                         'is_forum_restricted' => (bool) ($pu->is_forum_restricted ?? false),
                         'is_blocked' => (bool) ($pu->is_blocked ?? false),
                         'role' => $pu->status ?? 'Peserta',
                         'password' => Hash::make(Str::random(32)),
+                    ]);
+                } else {
+                    $local->update([
+                        'portal_user_id' => $pu->id,
+                        'name' => $pu->name,
+                        'avatar_url' => $avatarUrl ?? $local->avatar_url,
+                        'is_verified' => $isVerified || $local->is_verified,
+                        'is_forum_restricted' => (bool) ($pu->is_forum_restricted ?? false),
+                        'is_blocked' => (bool) ($pu->is_blocked ?? false),
+                        'role' => $pu->status ?? $local->role,
                     ]);
                 }
                 $userMap[$pu->id] = $local->id;

@@ -38,6 +38,8 @@ class ForumController extends Controller
             $query->orderByRaw('(reactions_count * 2 + comments_count * 3 + shares_count * 2) DESC');
         } elseif ($filter === 'bookmarked' && auth()->check()) {
             $query->whereHas('favorites', fn ($q) => $q->where('user_id', auth()->id()));
+        } elseif ($filter === 'mine' && auth()->check()) {
+            $query->where('user_id', auth()->id())->latest();
         } else {
             $query->latest();
         }
@@ -75,12 +77,19 @@ class ForumController extends Controller
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'content' => 'required|string|max:5000',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
         ]);
+
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('forum_media', 'public');
+        }
 
         Discussion::create([
             'user_id' => $user->id,
             'title' => $validated['title'],
             'content' => $validated['content'],
+            'image_path' => $imagePath,
         ]);
 
         return back()->with('success', 'Topik diskusi berhasil dipublikasikan.');

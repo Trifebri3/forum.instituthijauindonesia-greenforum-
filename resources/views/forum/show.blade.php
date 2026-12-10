@@ -29,6 +29,12 @@
         <h1 class="text-xl font-black text-slate-900">{{ $discussion->title }}</h1>
         <div class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{{ $discussion->content }}</div>
 
+        @if($discussion->image_path)
+            <div>
+                <img src="{{ asset('storage/' . $discussion->image_path) }}" alt="{{ $discussion->title }}" class="max-h-96 w-full object-cover rounded-2xl border border-slate-200">
+            </div>
+        @endif
+
         <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
             @auth
                 <form action="{{ route('forum.discussion.reaction', $discussion->id) }}" method="POST">
