@@ -4,7 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#059669">
     <title>@yield('title', 'Green Forum | Institut Hijau Indonesia')</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -42,7 +47,7 @@
         <div class="max-w-7xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <a href="{{ route('forum.index') }}" class="flex items-center gap-2.5 group">
-                    <img src="{{ asset('images/logo.webp') }}" alt="IHI" class="h-9 w-auto object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <img src="{{ asset('images/logogreenforum.webp') }}" alt="Logo Green Forum" width="36" height="36" class="h-9 w-9 rounded-xl object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     <div style="display: none;" class="w-9 h-9 rounded-xl bg-emerald-700 text-white font-black text-xs items-center justify-center">IHI</div>
                     <div class="leading-tight">
                         <div class="flex items-center gap-1.5">
@@ -323,6 +328,11 @@
             label.textContent = msg;
             toast.classList.remove('opacity-0', '-translate-y-2');
             setTimeout(() => toast.classList.add('opacity-0', '-translate-y-2'), 2600);
+        }
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
         }
     </script>
 </body>
