@@ -229,6 +229,19 @@
                 </div>
             @endif
 
+            @auth
+                <div id="pwa-notif-prompt" class="hidden p-3 rounded-2xl bg-emerald-50/90 border border-emerald-200 flex items-center justify-between gap-3 text-xs">
+                    <div class="flex items-center gap-2 text-emerald-900 font-bold">
+                        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+                        <span>Aktifkan notifikasi aplikasi agar balasan &amp; DM muncul langsung!</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="enableAppNotifications()" class="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer">Aktifkan</button>
+                        <button type="button" id="pwa-install-btn" onclick="installGreenForumPwa()" class="hidden px-3 py-1.5 rounded-full bg-slate-900 hover:bg-black text-white text-[11px] font-extrabold cursor-pointer">Install App</button>
+                    </div>
+                </div>
+            @endauth
+
             @yield('content')
         </main>
 
@@ -334,6 +347,81 @@
                 navigator.serviceWorker.register('/sw.js').catch(() => {});
             });
         }
+
+        // PWA Install Prompt & Native App Notification Poller
+        let deferredInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const installBtn = document.getElementById('pwa-install-btn');
+            if (installBtn) installBtn.classList.remove('hidden');
+        });
+
+        async function installGreenForumPwa() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            const installBtn = document.getElementById('pwa-install-btn');
+            if (installBtn) installBtn.classList.add('hidden');
+        }
+
+        async function enableAppNotifications() {
+            if (!('Notification' in window)) return;
+            const perm = await Notification.requestPermission();
+            const btn = document.getElementById('pwa-notif-prompt');
+            if (btn && perm !== 'default') btn.classList.add('hidden');
+            if (perm === 'granted') {
+                showForumToast('Notifikasi aplikasi Green Forum aktif!');
+            }
+        }
+
+        @auth
+        (function initAppPushNotifications() {
+            if ('Notification' in window && Notification.permission === 'default') {
+                const promptEl = document.getElementById('pwa-notif-prompt');
+                if (promptEl) promptEl.classList.remove('hidden');
+            }
+
+            const LAST_NOTIF_KEY = 'gf_last_pushed_notif_id';
+            async function checkAndPushNativeNotification() {
+                if (!('Notification' in window) || Notification.permission !== 'granted') return;
+                try {
+                    const res = await fetch('{{ route('notifications.index') }}', {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        cache: 'no-store'
+                    });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const list = data.notifications || [];
+                    const latestUnread = list.find(n => !n.is_read);
+                    if (!latestUnread) return;
+
+                    const lastId = parseInt(localStorage.getItem(LAST_NOTIF_KEY) || '0', 10);
+                    if (latestUnread.id > lastId) {
+                        localStorage.setItem(LAST_NOTIF_KEY, String(latestUnread.id));
+                        const reg = await navigator.serviceWorker?.ready;
+                        const title = 'Green Forum — ' + (latestUnread.actor_name || 'Notifikasi Baru');
+                        const options = {
+                            body: latestUnread.message,
+                            icon: '/images/icon-192.png',
+                            badge: '/images/favicon-32.png',
+                            tag: 'gf-notif-' + latestUnread.id,
+                            vibrate: [120, 60, 120],
+                            data: { url: latestUnread.url || '/' }
+                        };
+                        if (reg && reg.showNotification) {
+                            reg.showNotification(title, options);
+                        } else {
+                            new Notification(title, options);
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            setInterval(checkAndPushNativeNotification, 15000);
+        })();
+        @endauth
     </script>
 </body>
 </html>

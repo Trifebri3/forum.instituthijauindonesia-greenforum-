@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Mail\ForumActivityMail;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class ForumNotification extends Model
 {
@@ -12,6 +15,23 @@ class ForumNotification extends Model
     protected $casts = [
         'read_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::created(function (ForumNotification $notification) {
+            try {
+                $notification->loadMissing(['user', 'actor', 'discussion']);
+                $recipient = $notification->user;
+                if ($recipient && !empty($recipient->email)) {
+                    Mail::to($recipient->email)->send(new ForumActivityMail($notification));
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Gagal mengirim email notifikasi forum: ' . $e->getMessage(), [
+                    'notification_id' => $notification->id,
+                ]);
+            }
+        });
+    }
 
     public function user(): BelongsTo
     {

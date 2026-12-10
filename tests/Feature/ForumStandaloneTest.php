@@ -157,7 +157,9 @@ class ForumStandaloneTest extends TestCase
         $this->assertDatabaseHas('hashtags', ['slug' => 'climateaction']);
         $this->assertDatabaseHas('polls', ['question' => 'Setuju kampus bebas plastik sekali pakai?']);
 
-        // Follow & DM ke user lain
+        // Follow & DM ke user lain (otomatis memicu notifikasi aplikasi & email)
+        \Illuminate\Support\Facades\Mail::fake();
+
         $peer = User::create([
             'name' => 'Peserta Biasa',
             'email' => 'peer@instituthijauindonesia.or.id',
@@ -171,6 +173,8 @@ class ForumStandaloneTest extends TestCase
             'body' => 'Halo, mari kolaborasi di komunitas!',
         ])->assertRedirect();
         $this->assertDatabaseHas('direct_messages', ['recipient_id' => $peer->id]);
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\ForumActivityMail::class, 2);
 
         // Halaman Explore, Communities, Profile & Messages tampil sukses
         $this->get(route('explore'))->assertOk();
