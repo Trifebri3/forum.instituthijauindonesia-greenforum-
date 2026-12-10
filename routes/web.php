@@ -47,6 +47,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/messages', [SocialController::class, 'messages'])->name('messages.index');
     Route::get('/messages/{peerId}', [SocialController::class, 'messages'])->name('messages.thread');
     Route::post('/messages/{peerId}', [SocialController::class, 'sendMessage'])->name('messages.send');
+    Route::patch('/messages/item/{messageId}', [SocialController::class, 'updateMessage'])->name('messages.update');
+    Route::delete('/messages/item/{messageId}', [SocialController::class, 'deleteMessage'])->name('messages.destroy');
 
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

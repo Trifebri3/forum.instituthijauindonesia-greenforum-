@@ -40,8 +40,11 @@ class MigratePortalForumData extends Command
         $portalProfiles = $source->getSchemaBuilder()->hasTable('user_profiles')
             ? $source->table('user_profiles')->whereIn('user_id', $userIds)->pluck('profile_photo_path', 'user_id')
             : collect();
-        $verifiedUserIds = $source->getSchemaBuilder()->hasTable('user_verifications')
-            ? $source->table('user_verifications')->whereIn('user_id', $userIds)->whereIn('status', ['verified', 'approved'])->pluck('user_id')->flip()
+        $verifTable = $source->getSchemaBuilder()->hasTable('account_verifications')
+            ? 'account_verifications'
+            : ($source->getSchemaBuilder()->hasTable('user_verifications') ? 'user_verifications' : null);
+        $verifiedUserIds = $verifTable
+            ? $source->table($verifTable)->whereIn('user_id', $userIds)->whereIn('status', ['verified', 'approved'])->pluck('user_id')->flip()
             : collect();
 
         $spatieRolesByUser = collect();

@@ -228,4 +228,59 @@ class ForumStandaloneTest extends TestCase
             ->assertSee('Alumni GLI Hebat')
             ->assertDontSee('User Tanpa Program');
     }
+
+    public function test_dm_edit_delete_read_receipts_and_inbox_sorting(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $me = User::create([
+            'name' => 'Ayu',
+            'email' => 'ayu@instituthijauindonesia.or.id',
+            'password' => Hash::make('secret123'),
+        ]);
+        $alpha = User::create([
+            'name' => 'Abul Alpha',
+            'email' => 'abul@instituthijauindonesia.or.id',
+            'password' => Hash::make('secret123'),
+        ]);
+        $zulu = User::create([
+            'name' => 'Zidan Pengirim',
+            'email' => 'zidan@instituthijauindonesia.or.id',
+            'password' => Hash::make('secret123'),
+        ]);
+
+        // Zidan mengirim DM ke Ayu -> Zidan harus muncul di atas Abul Alpha
+        \App\Models\DirectMessage::create([
+            'sender_id' => $zulu->id,
+            'recipient_id' => $me->id,
+            'body' => 'Pesan masuk dari Zidan',
+        ]);
+
+        $inboxRes = $this->actingAs($me)->get(route('messages.thread', $alpha->id));
+        $inboxRes->assertOk();
+        $content = $inboxRes->getContent();
+        $this->assertLessThan(strpos($content, 'Abul Alpha'), strpos($content, 'Zidan Pengirim'));
+
+        // Ayu mengirim, mengedit (muncul tag Diedit), lalu menghapus pesan
+        $this->actingAs($me)->post(route('messages.send', $alpha->id), [
+            'body' => 'Pesan awal',
+        ])->assertRedirect();
+
+        $msg = \App\Models\DirectMessage::where('sender_id', $me->id)->firstOrFail();
+
+        $this->actingAs($me)->patch(route('messages.update', $msg->id), [
+            'body' => 'Pesan sesudah edit',
+        ])->assertRedirect();
+
+        $msg->refresh();
+        $this->assertNotNull($msg->edited_at);
+
+        $this->actingAs($me)->get(route('messages.thread', $alpha->id))
+            ->assertOk()
+            ->assertSee('Pesan sesudah edit')
+            ->assertSee('Diedit');
+
+        $this->actingAs($me)->delete(route('messages.destroy', $msg->id))->assertRedirect();
+        $this->assertDatabaseMissing('direct_messages', ['id' => $msg->id]);
+    }
 }

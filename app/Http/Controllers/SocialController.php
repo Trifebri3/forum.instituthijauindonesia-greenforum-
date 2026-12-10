@@ -200,12 +200,46 @@ class SocialController extends Controller
     {
         $me = auth()->user();
 
-        $contacts = User::where('id', '!=', $me->id)
+        $allUsers = User::where('id', '!=', $me->id)
             ->where('is_blocked', false)
-            ->orderByDesc('is_verified')
-            ->orderBy('name')
-            ->take(30)
             ->get();
+
+        // Hitung pesan masuk belum dibaca & pesan terakhir per kontak
+        $unreadBySender = DirectMessage::where('recipient_id', $me->id)
+            ->whereNull('read_at')
+            ->selectRaw('sender_id, COUNT(*) as cnt')
+            ->groupBy('sender_id')
+            ->pluck('cnt', 'sender_id');
+
+        $recentMsgs = DirectMessage::where('sender_id', $me->id)
+            ->orWhere('recipient_id', $me->id)
+            ->orderByDesc('created_at')
+            ->get();
+
+        $lastMsgByPeer = [];
+        foreach ($recentMsgs as $m) {
+            $otherId = $m->sender_id === $me->id ? $m->recipient_id : $m->sender_id;
+            if (!isset($lastMsgByPeer[$otherId])) {
+                $lastMsgByPeer[$otherId] = $m;
+            }
+        }
+
+        // Urutkan: yang mengirim pesan masuk (unread) & percakapan terbaru di paling atas!
+        $contacts = $allUsers->map(function (User $u) use ($unreadBySender, $lastMsgByPeer) {
+            $u->unread_dm_count = (int) ($unreadBySender[$u->id] ?? 0);
+            $u->last_dm = $lastMsgByPeer[$u->id] ?? null;
+            return $u;
+        })->sort(function (User $a, User $b) {
+            if ($a->unread_dm_count !== $b->unread_dm_count) {
+                return $b->unread_dm_count <=> $a->unread_dm_count;
+            }
+            $aTime = $a->last_dm?->created_at?->timestamp ?? 0;
+            $bTime = $b->last_dm?->created_at?->timestamp ?? 0;
+            if ($aTime !== $bTime) {
+                return $bTime <=> $aTime;
+            }
+            return strcasecmp($a->name, $b->name);
+        })->values()->take(50);
 
         $activePeer = $peerId ? User::findOrFail($peerId) : $contacts->first();
         $thread = collect();
@@ -215,6 +249,14 @@ class SocialController extends Controller
                 ->where('recipient_id', $me->id)
                 ->whereNull('read_at')
                 ->update(['read_at' => now()]);
+
+            // Reset badge unread untuk activePeer setelah dibaca
+            $contacts = $contacts->map(function (User $u) use ($activePeer) {
+                if ($u->id === $activePeer->id) {
+                    $u->unread_dm_count = 0;
+                }
+                return $u;
+            });
 
             $thread = DirectMessage::where(function ($q) use ($me, $activePeer) {
                 $q->where('sender_id', $me->id)->where('recipient_id', $activePeer->id);
@@ -244,5 +286,34 @@ class SocialController extends Controller
         ]);
 
         return redirect()->route('messages.thread', $peer->id);
+    }
+
+    public function updateMessage(Request $request, int $messageId)
+    {
+        $validated = $request->validate(['body' => 'required|string|max:2000']);
+        $msg = DirectMessage::findOrFail($messageId);
+        if ($msg->sender_id !== auth()->id()) {
+            abort(403, 'Anda hanya dapat mengedit pesan Anda sendiri.');
+        }
+
+        $msg->update([
+            'body' => $validated['body'],
+            'edited_at' => now(),
+        ]);
+
+        return redirect()->route('messages.thread', $msg->recipient_id)->with('success', 'Pesan berhasil diperbarui.');
+    }
+
+    public function deleteMessage(int $messageId)
+    {
+        $msg = DirectMessage::findOrFail($messageId);
+        if ($msg->sender_id !== auth()->id()) {
+            abort(403, 'Anda hanya dapat menghapus pesan Anda sendiri.');
+        }
+
+        $peerId = $msg->recipient_id;
+        $msg->delete();
+
+        return redirect()->route('messages.thread', $peerId)->with('success', 'Pesan berhasil dihapus.');
     }
 }
