@@ -28,6 +28,7 @@
           createModalOpen: false,
           searchModalOpen: false,
           profileMenuOpen: false,
+          mobileMenuOpen: false,
           showPollBuilder: false,
           imagePreviews: []
       }">
@@ -58,6 +59,9 @@
     <header class="sticky top-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
         <div class="max-w-7xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
+                <button type="button" @click="mobileMenuOpen = true" class="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-emerald-700 transition-colors cursor-pointer" title="Menu Lengkap">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+                </button>
                 <a href="{{ route('forum.index') }}" class="flex items-center group" title="Green Forum">
                     <img src="{{ asset('images/logogreenforum.webp') }}?v=2" alt="Green Forum" width="40" height="40" class="h-10 w-10 rounded-xl object-contain transition-transform duration-200 group-hover:scale-105" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                     <div style="display: none;" class="w-10 h-10 rounded-xl bg-emerald-700 text-white font-black text-xs items-center justify-center">GF</div>
@@ -261,27 +265,112 @@
     </div>
 
     <!-- MOBILE BOTTOM NAVIGATION -->
-    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 h-14 px-4 flex items-center justify-around">
-        <a href="{{ route('forum.index') }}" class="p-2 {{ request()->routeIs('forum.index') ? 'text-emerald-700' : 'text-slate-400' }}">
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 h-14 px-3 flex items-center justify-around">
+        <a href="{{ route('forum.index') }}" class="p-2 {{ request()->routeIs('forum.index') ? 'text-emerald-700' : 'text-slate-400' }}" title="Home / Feed">
             <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 101.06-1.06l-8.689-8.69a2.25 2.25 0 00-3.182 0l-8.69 8.69a.75.75 0 001.061 1.06l8.69-8.69z"/><path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 01-.75-.75v-4.5a.75.75 0 00-.75-.75h-3a.75.75 0 00-.75.75V21a.75.75 0 01-.75.75H5.625a1.875 1.875 0 01-1.875-1.875v-6.198a2.29 2.29 0 00.091-.086L12 5.432z"/></svg>
         </a>
-        <a href="{{ route('explore') }}" class="p-2 {{ request()->routeIs('explore') ? 'text-emerald-700' : 'text-slate-400' }}">
+        <a href="{{ route('explore') }}" class="p-2 {{ request()->routeIs('explore') ? 'text-emerald-700' : 'text-slate-400' }}" title="Explore & Trending">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
         </a>
         @auth
-            <button type="button" @click="createModalOpen = true" class="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md cursor-pointer">
+            <button type="button" @click="createModalOpen = true" class="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md cursor-pointer" title="Mulai Diskusi">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
             </button>
-            <a href="{{ route('communities.index') }}" class="p-2 {{ request()->routeIs('communities.*') ? 'text-emerald-700' : 'text-slate-400' }}">
+            <a href="{{ route('communities.index') }}" class="p-2 {{ request()->routeIs('communities.*') ? 'text-emerald-700' : 'text-slate-400' }}" title="Komunitas">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             </a>
-            <a href="{{ route('profile.show', auth()->user()->username ?: auth()->id()) }}" class="p-2 {{ request()->routeIs('profile.show') ? 'text-emerald-700' : 'text-slate-400' }}">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <a href="{{ route('radar.index') }}" class="p-2 {{ request()->routeIs('radar.*') ? 'text-emerald-700' : 'text-slate-400' }}" title="Pindai Rekan">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
             </a>
         @else
+            <a href="{{ route('radar.index') }}" class="p-2 {{ request()->routeIs('radar.*') ? 'text-emerald-700' : 'text-slate-400' }}" title="Pindai Rekan">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
+            </a>
             <a href="{{ route('login') }}" class="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold">Masuk</a>
         @endauth
     </nav>
+
+    <!-- MOBILE FULL MENU DRAWER (ALL DESKTOP FEATURES) -->
+    <div x-show="mobileMenuOpen" style="display: none;" class="lg:hidden fixed inset-0 z-50 flex">
+        <div @click="mobileMenuOpen = false" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"></div>
+        <div class="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl border-r border-slate-200 flex flex-col z-10 overflow-y-auto">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <img src="{{ asset('images/logogreenforum.webp') }}?v=2" alt="Green Forum" width="32" height="32" class="h-8 w-8 rounded-lg object-contain">
+                    <span class="text-sm font-black text-slate-900">Green Forum</span>
+                </div>
+                <button type="button" @click="mobileMenuOpen = false" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <nav class="p-3 space-y-1 flex-1">
+                <a href="{{ route('forum.index') }}" @click="mobileMenuOpen = false" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold {{ request()->routeIs('forum.index') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700 hover:bg-slate-50' }}">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 101.06-1.06l-8.689-8.69a2.25 2.25 0 00-3.182 0l-8.69 8.69a.75.75 0 001.061 1.06l8.69-8.69z"/><path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 01-.75-.75v-4.5a.75.75 0 00-.75-.75h-3a.75.75 0 00-.75.75V21a.75.75 0 01-.75.75H5.625a1.875 1.875 0 01-1.875-1.875v-6.198a2.29 2.29 0 00.091-.086L12 5.432z"/></svg>
+                    Home / Feed
+                </a>
+                <a href="{{ route('explore') }}" @click="mobileMenuOpen = false" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold {{ request()->routeIs('explore') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700 hover:bg-slate-50' }}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                    Explore &amp; Trending
+                </a>
+                <a href="{{ route('communities.index') }}" @click="mobileMenuOpen = false" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold {{ request()->routeIs('communities.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700 hover:bg-slate-50' }}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    Komunitas
+                </a>
+                <a href="{{ route('radar.index') }}" @click="mobileMenuOpen = false" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold {{ request()->routeIs('radar.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700 hover:bg-slate-50' }}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
+                    Pindai Rekan
+                </a>
+
+                @auth
+                    @php
+                        $drawerUnreadDm = auth()->user()->unreadMessagesCount();
+                        $drawerUnreadNotif = auth()->user()->unreadNotificationsCount();
+                    @endphp
+                    <a href="{{ route('messages.index') }}" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold {{ request()->routeIs('messages.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700 hover:bg-slate-50' }}">
+                        <span class="flex items-center gap-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/></svg>
+                            Pesan (DM)
+                        </span>
+                        @if($drawerUnreadDm > 0)
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">{{ $drawerUnreadDm }}</span>
+                        @endif
+                    </a>
+                    <a href="{{ route('notifications.index') }}" @click="mobileMenuOpen = false" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold {{ request()->routeIs('notifications.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700 hover:bg-slate-50' }}">
+                        <span class="flex items-center gap-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+                            Notifikasi
+                        </span>
+                        @if($drawerUnreadNotif > 0)
+                            <span class="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold">{{ $drawerUnreadNotif }}</span>
+                        @endif
+                    </a>
+                    <a href="{{ route('profile.show', auth()->user()->username ?: auth()->id()) }}" @click="mobileMenuOpen = false" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold {{ request()->routeIs('profile.show') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700 hover:bg-slate-50' }}">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        Profil Saya
+                    </a>
+                    @if(auth()->user()->isAdmin())
+                        <a href="{{ route('moderation.index') }}" @click="mobileMenuOpen = false" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold {{ request()->routeIs('moderation.*') ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700 hover:bg-slate-50' }}">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+                            Meja Moderasi Admin
+                        </a>
+                    @endif
+
+                    <div class="pt-3">
+                        <button type="button" @click="mobileMenuOpen = false; createModalOpen = true" class="w-full py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition-all cursor-pointer">
+                            + Mulai Diskusi
+                        </button>
+                    </div>
+                @endauth
+            </nav>
+
+            <div class="p-4 border-t border-slate-100 space-y-2">
+                <a href="{{ config('services.portal.url') }}/dashboard" class="flex items-center justify-center gap-2 w-full py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">
+                    Kembali ke My Program
+                </a>
+            </div>
+        </div>
+    </div>
 
     <!-- MODAL COMPOSE (Multi-Foto + Komunitas + Polling + Hashtag) -->
     @auth
