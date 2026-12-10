@@ -71,17 +71,48 @@
 
         <div class="space-y-3">
             @foreach($discussion->comments->whereNull('parent_comment_id') as $comment)
-                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
-                    <div class="flex justify-between text-xs">
-                        <span class="font-bold text-slate-900">{{ $comment->user->name }}</span>
-                        <span class="text-slate-400">{{ $comment->created_at?->diffForHumans() }}</span>
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-2.5">
+                    <div class="flex items-start gap-2.5">
+                        <a href="{{ route('profile.show', $comment->user->username ?: $comment->user->id) }}" class="shrink-0">
+                            @if($comment->user->avatar_url)
+                                <img src="{{ $comment->user->avatar_url }}" alt="{{ $comment->user->name }}" class="w-8 h-8 rounded-full object-cover border border-slate-200">
+                            @else
+                                <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black flex items-center justify-center">{{ $comment->user->initials() }}</div>
+                            @endif
+                        </a>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex justify-between items-center gap-2 text-xs">
+                                <a href="{{ route('profile.show', $comment->user->username ?: $comment->user->id) }}" class="font-bold text-slate-900 hover:text-emerald-700 inline-flex items-center gap-1 truncate">
+                                    <span class="truncate">{{ $comment->user->name }}</span>
+                                    @if($comment->user->is_verified)
+                                        <svg class="w-3.5 h-3.5 text-sky-500 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    @endif
+                                </a>
+                                <span class="text-slate-400 shrink-0 text-[11px]">{{ $comment->created_at?->diffForHumans() }}</span>
+                            </div>
+                            <p class="text-xs text-slate-700 mt-1">{{ $comment->content }}</p>
+                        </div>
                     </div>
-                    <p class="text-xs text-slate-700">{{ $comment->content }}</p>
 
                     @foreach($comment->replies as $reply)
-                        <div class="ml-4 pl-3 border-l-2 border-emerald-200 pt-1 text-xs space-y-0.5">
-                            <div class="font-bold text-slate-800">{{ $reply->user->name }} <span class="font-normal text-slate-400">&bull; {{ $reply->created_at?->diffForHumans() }}</span></div>
-                            <p class="text-slate-600">{{ $reply->content }}</p>
+                        <div class="ml-8 pl-3 border-l-2 border-emerald-200 pt-1.5 flex items-start gap-2 text-xs">
+                            <a href="{{ route('profile.show', $reply->user->username ?: $reply->user->id) }}" class="shrink-0">
+                                @if($reply->user->avatar_url)
+                                    <img src="{{ $reply->user->avatar_url }}" alt="{{ $reply->user->name }}" class="w-6 h-6 rounded-full object-cover border border-slate-200">
+                                @else
+                                    <div class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-black flex items-center justify-center">{{ $reply->user->initials() }}</div>
+                                @endif
+                            </a>
+                            <div class="flex-1 min-w-0">
+                                <div class="font-bold text-slate-800 inline-flex items-center gap-1 flex-wrap">
+                                    <a href="{{ route('profile.show', $reply->user->username ?: $reply->user->id) }}" class="hover:text-emerald-700">{{ $reply->user->name }}</a>
+                                    @if($reply->user->is_verified)
+                                        <svg class="w-3 h-3 text-sky-500 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    @endif
+                                    <span class="font-normal text-slate-400 text-[11px]">&bull; {{ $reply->created_at?->diffForHumans() }}</span>
+                                </div>
+                                <p class="text-slate-600 mt-0.5">{{ $reply->content }}</p>
+                            </div>
                         </div>
                     @endforeach
                 </div>
