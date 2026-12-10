@@ -1,0 +1,44 @@
+services:
+  forum-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ihi-green-forum-app
+    restart: unless-stopped
+    ports:
+      - "8085:9000"
+    env_file:
+      - .env
+    depends_on:
+      forum-db:
+        condition: service_healthy
+      forum-redis:
+        condition: service_started
+    volumes:
+      - forum_storage:/var/www/html/storage/app/public
+
+  forum-db:
+    image: mysql:8.0
+    container_name: ihi-green-forum-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-forum_instituthijau}
+      MYSQL_USER: ${DB_USERNAME:-forum_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_secret}
+    volumes:
+      - forum_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  forum-redis:
+    image: redis:7-alpine
+    container_name: ihi-green-forum-redis
+    restart: unless-stopped
+
+volumes:
+  forum_storage:
+  forum_db_data:
