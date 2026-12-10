@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ForumApiController;
+use App\Http\Controllers\RadarController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/forum')->group(function () {
@@ -18,5 +19,10 @@ Route::prefix('v1/forum')->group(function () {
         Route::post('/discussions/{id}/reactions', [ForumApiController::class, 'toggleReaction']);
         Route::post('/users/{userId}/follow', [ForumApiController::class, 'toggleFollow']);
         Route::post('/messages/{peerId}', [ForumApiController::class, 'sendMessage']);
+
+        // Geospatial Nearby Peers Radar API
+        Route::get('/radar/nearby', [RadarController::class, 'nearbyApi']);
+        Route::post('/radar/location', [RadarController::class, 'updateLocation']);
+        Route::post('/radar/privacy', [RadarController::class, 'updatePrivacy']);
     });
 });

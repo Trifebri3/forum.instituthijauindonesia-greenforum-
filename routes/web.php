@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ForumController;
 use App\Http\Controllers\ModerationController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\RadarController;
 use App\Http\Controllers\SocialController;
 use Illuminate\Support\Facades\Route;
 
@@ -49,6 +50,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/messages/{peerId}', [SocialController::class, 'sendMessage'])->name('messages.send');
     Route::patch('/messages/item/{messageId}', [SocialController::class, 'updateMessage'])->name('messages.update');
     Route::delete('/messages/item/{messageId}', [SocialController::class, 'deleteMessage'])->name('messages.destroy');
+
+    // Geolokasi & Pindai Rekan (Nearby Peers Radar)
+    Route::get('/radar', [RadarController::class, 'index'])->name('radar.index');
+    Route::post('/radar/location', [RadarController::class, 'updateLocation'])->name('radar.location.update');
+    Route::post('/radar/privacy', [RadarController::class, 'updatePrivacy'])->name('radar.privacy.update');
 
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
