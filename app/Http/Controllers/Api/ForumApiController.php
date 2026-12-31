@@ -20,6 +20,7 @@ use App\Models\PollOption;
 use App\Models\PollVote;
 use App\Models\User;
 use App\Services\ForumJwtService;
+use App\Services\SpamGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -293,6 +294,10 @@ class ForumApiController extends Controller
             'poll_options' => 'nullable|array|max:4',
             'poll_options.*' => 'nullable|string|max:160',
         ]);
+
+        if ($spamError = SpamGuard::validateDiscussion($user, $validated['title'], $validated['content'])) {
+            return response()->json(['status' => 'error', 'message' => $spamError], 422);
+        }
 
         $imagePath = null;
         if ($request->hasFile('image')) {

@@ -77,5 +77,7 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/discussion/{id}/takedown', [ModerationController::class, 'takedownDiscussion'])->name('discussion.takedown');
         Route::delete('/comment/{id}/takedown', [ModerationController::class, 'takedownComment'])->name('comment.takedown');
         Route::post('/user/{id}/restrict', [ModerationController::class, 'toggleRestrictUser'])->name('user.restrict');
+        Route::post('/user/{id}/block', [ModerationController::class, 'toggleBlockUser'])->name('user.block');
+        Route::post('/user/{id}/ban-purge', [ModerationController::class, 'banAndPurgeUser'])->name('user.ban-purge');
     });
 });

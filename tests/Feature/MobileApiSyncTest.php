@@ -132,4 +132,26 @@ class MobileApiSyncTest extends TestCase
             ->assertOk()->assertJsonPath('status', 'success');
         $this->assertTrue($user->fresh()->is_blocked);
     }
+
+    public function test_spam_guard_blocks_scam_posts(): void
+    {
+        $spammer = User::create([
+            'name' => 'Form Polda',
+            'email' => 'spammer@example.com',
+            'password' => Hash::make('secret123'),
+            'role' => 'Peserta',
+        ]);
+
+        $spamLogin = $this->postJson('/api/v1/forum/login', [
+            'email' => 'spammer@example.com',
+            'password' => 'secret123',
+        ])->json('access_token');
+
+        $this->withHeaders(['Authorization' => 'Bearer ' . $spamLogin])
+            ->postJson('/api/v1/forum/discussions', [
+                'title' => 'Cs bantuan ovo online 24 jam',
+                'content' => 'Layanan Call Center WA 0821733-10469 beroperasi 24/7',
+            ])
+            ->assertStatus(422);
+    }
 }

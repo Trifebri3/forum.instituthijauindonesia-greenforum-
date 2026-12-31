@@ -15,6 +15,7 @@ use App\Models\Poll;
 use App\Models\PollOption;
 use App\Models\PollVote;
 use App\Models\User;
+use App\Services\SpamGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -158,6 +159,10 @@ class ForumController extends Controller
             'poll_options' => 'nullable|array|max:4',
             'poll_options.*' => 'nullable|string|max:160',
         ]);
+
+        if ($spamError = SpamGuard::validateDiscussion($user, $validated['title'], $validated['content'])) {
+            return back()->with('error', $spamError)->withInput();
+        }
 
         $imagePath = null;
         if ($request->hasFile('image')) {

@@ -43,17 +43,34 @@ class ModerationController extends Controller
             ->take(5);
 
         $reportStatus = $request->get('report_status', 'all');
+        $search = trim((string) $request->query('q', ''));
+
         $reportsQuery = DiscussionReport::with(['user', 'discussion.user', 'actionAdmin'])->latest();
         if ($reportStatus !== 'all') {
             $reportsQuery->where('status', $reportStatus);
         }
         $reports = $reportsQuery->paginate(8, ['*'], 'reports_page')->withQueryString();
 
-        $discussions = Discussion::with('user')
+        $discussionsQuery = Discussion::with(['user', 'community'])
             ->withCount(['comments', 'reactions', 'reports'])
-            ->latest()
-            ->paginate(8, ['*'], 'discussions_page')
+            ->latest();
+
+        if ($search !== '') {
+            $discussionsQuery->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('content', 'like', "%{$search}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
+            });
+        }
+
+        $discussions = $discussionsQuery->paginate(15, ['*'], 'discussions_page')
             ->withQueryString();
+
+        $usersQuery = User::withCount('discussions')->latest();
+        if ($search !== '') {
+            $usersQuery->where(fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%"));
+        }
+        $recentUsers = $usersQuery->take(15)->get();
 
         $moderatedUsers = User::where('is_forum_restricted', true)
             ->orWhere('is_blocked', true)
@@ -69,7 +86,9 @@ class ModerationController extends Controller
             'trendingDiscussions',
             'reports',
             'reportStatus',
+            'search',
             'discussions',
+            'recentUsers',
             'moderatedUsers'
         ));
     }
@@ -114,5 +133,35 @@ class ModerationController extends Controller
         $user->update(['is_forum_restricted' => !$user->is_forum_restricted]);
 
         return back()->with('success', 'Status pembatasan forum pengguna berhasil diperbarui.');
+    }
+
+    public function toggleBlockUser(int $id)
+    {
+        $this->ensureAdmin();
+        $user = User::findOrFail($id);
+        if ($user->id === auth()->id()) {
+            return back()->with('error', 'Tidak dapat memblokir akun sendiri.');
+        }
+        $user->update(['is_blocked' => !$user->is_blocked]);
+
+        return back()->with('success', $user->is_blocked ? 'Pengguna diblokir.' : 'Blokir pengguna dibuka.');
+    }
+
+    public function banAndPurgeUser(int $id)
+    {
+        $this->ensureAdmin();
+        $user = User::findOrFail($id);
+        if ($user->id === auth()->id() || $user->isAdmin()) {
+            return back()->with('error', 'Tidak dapat memblokir/purge akun admin.');
+        }
+
+        Discussion::where('user_id', $user->id)->delete();
+        DiscussionComment::where('user_id', $user->id)->delete();
+        $user->update([
+            'is_blocked' => true,
+            'is_forum_restricted' => true,
+        ]);
+
+        return back()->with('success', "Akun {$user->name} diblokir permanen & seluruh postingan/komentarnya telah dihapus.");
     }
 }
