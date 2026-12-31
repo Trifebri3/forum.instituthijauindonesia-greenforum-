@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ForumApiController;
+use App\Http\Controllers\Api\ForumGovernanceApiController;
 use App\Http\Controllers\RadarController;
 use Illuminate\Support\Facades\Route;
 
@@ -10,6 +11,12 @@ Route::prefix('v1/forum')->group(function () {
     Route::post('/login', [ForumApiController::class, 'login']);
     Route::post('/sso-exchange', [ForumApiController::class, 'ssoExchange']);
     Route::post('/moderation/sync-user', [ForumApiController::class, 'syncUserFromPortal']);
+    Route::get('/moderation/overview', [ForumGovernanceApiController::class, 'overview']);
+    Route::delete('/moderation/discussions/{id}', [ForumGovernanceApiController::class, 'takedownDiscussion']);
+    Route::delete('/moderation/comments/{id}', [ForumGovernanceApiController::class, 'takedownComment']);
+    Route::post('/moderation/reports/{id}/resolve', [ForumGovernanceApiController::class, 'resolveReport']);
+    Route::post('/moderation/users/{id}/restrict', [ForumGovernanceApiController::class, 'toggleRestrictUser']);
+    Route::post('/moderation/users/{id}/block', [ForumGovernanceApiController::class, 'toggleBlockUser']);
 
     // Public read endpoints (optionally personalized when Bearer JWT is provided)
     Route::middleware(['forum.jwt.optional'])->group(function () {
