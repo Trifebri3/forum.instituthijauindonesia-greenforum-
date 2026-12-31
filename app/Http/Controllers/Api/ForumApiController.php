@@ -360,18 +360,58 @@ class ForumApiController extends Controller
         ], 201);
     }
 
+    public function updateDiscussion(Request $request, int $id)
+    {
+        $discussion = Discussion::findOrFail($id);
+        $user = auth()->user();
+
+        if ($discussion->user_id !== $user->id && !$user->isCommunityAdmin()) {
+            return response()->json(['status' => 'error', 'message' => 'Tidak diizinkan mengubah topik ini.'], 403);
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'content' => 'required|string|max:10000',
+        ]);
+
+        $discussion->update([
+            'title' => $validated['title'],
+            'content' => $validated['content'],
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Topik diskusi diperbarui.',
+            'data' => $this->formatDiscussion($discussion->fresh(), $user->id),
+        ]);
+    }
+
     public function destroyDiscussion(int $id)
     {
         $discussion = Discussion::findOrFail($id);
         $user = auth()->user();
 
-        if ($discussion->user_id !== $user->id && !$user->isModerator()) {
+        if ($discussion->user_id !== $user->id && !$user->isCommunityAdmin()) {
             return response()->json(['status' => 'error', 'message' => 'Tidak diizinkan menghapus topik ini.'], 403);
         }
 
         $discussion->delete();
 
         return response()->json(['status' => 'success', 'message' => 'Topik diskusi dihapus.']);
+    }
+
+    public function destroyComment(int $id)
+    {
+        $comment = DiscussionComment::findOrFail($id);
+        $user = auth()->user();
+
+        if ($comment->user_id !== $user->id && !$user->isCommunityAdmin()) {
+            return response()->json(['status' => 'error', 'message' => 'Tidak diizinkan menghapus komentar ini.'], 403);
+        }
+
+        $comment->delete();
+
+        return response()->json(['status' => 'success', 'message' => 'Komentar dihapus.']);
     }
 
     public function storeComment(Request $request, int $id)
@@ -638,6 +678,45 @@ class ForumApiController extends Controller
             'status' => 'success',
             'blocked' => $blocked,
             'message' => $blocked ? 'Pengguna telah diblokir.' : 'Blokir pengguna dibuka.',
+        ]);
+    }
+
+    public function adminToggleBlockUser(int $userId)
+    {
+        $me = auth()->user();
+        if (!$me->isCommunityAdmin()) {
+            return response()->json(['status' => 'error', 'message' => 'Khusus Admin Green Forum.'], 403);
+        }
+        if ($me->id === $userId) {
+            return response()->json(['status' => 'error', 'message' => 'Tidak dapat memblokir diri sendiri.'], 422);
+        }
+
+        $target = User::findOrFail($userId);
+        $target->is_blocked = !$target->is_blocked;
+        $target->save();
+
+        return response()->json([
+            'status' => 'success',
+            'is_blocked' => (bool) $target->is_blocked,
+            'message' => $target->is_blocked ? "Akun {$target->name} telah diblokir oleh Admin." : "Blokir akun {$target->name} dibuka.",
+        ]);
+    }
+
+    public function adminToggleRestrictUser(int $userId)
+    {
+        $me = auth()->user();
+        if (!$me->isCommunityAdmin()) {
+            return response()->json(['status' => 'error', 'message' => 'Khusus Admin Green Forum.'], 403);
+        }
+
+        $target = User::findOrFail($userId);
+        $target->is_forum_restricted = !$target->is_forum_restricted;
+        $target->save();
+
+        return response()->json([
+            'status' => 'success',
+            'is_forum_restricted' => (bool) $target->is_forum_restricted,
+            'message' => $target->is_forum_restricted ? "Akun {$target->name} dibatasi di forum." : "Pembatasan akun {$target->name} dicabut.",
         ]);
     }
 

@@ -481,6 +481,24 @@ class ForumController extends Controller
         ]);
     }
 
+    public function updateDiscussion(Request $request, int $discussionId)
+    {
+        $discussion = Discussion::findOrFail($discussionId);
+        $user = auth()->user();
+
+        if ($discussion->user_id !== $user->id && !$user->isCommunityAdmin()) {
+            abort(403, 'Anda tidak berhak mengubah topik ini.');
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'content' => 'required|string|max:10000',
+        ]);
+
+        $discussion->update($validated);
+        return back()->with('success', 'Topik diskusi berhasil diperbarui.');
+    }
+
     public function destroyDiscussion(int $discussionId)
     {
         $discussion = Discussion::findOrFail($discussionId);
@@ -492,5 +510,18 @@ class ForumController extends Controller
 
         $discussion->delete();
         return back()->with('success', 'Topik diskusi berhasil dihapus.');
+    }
+
+    public function destroyComment(int $commentId)
+    {
+        $comment = DiscussionComment::findOrFail($commentId);
+        $user = auth()->user();
+
+        if ($comment->user_id !== $user->id && !$user->isCommunityAdmin()) {
+            abort(403, 'Anda tidak berhak menghapus komentar ini.');
+        }
+
+        $comment->delete();
+        return back()->with('success', 'Komentar berhasil dihapus.');
     }
 }

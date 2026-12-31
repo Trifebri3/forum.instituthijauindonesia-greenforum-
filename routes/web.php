@@ -47,7 +47,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/forum/discussion/{id}/report', [ForumController::class, 'reportDiscussion'])->name('forum.discussion.report');
     Route::post('/forum/discussion/{id}/pin', [ForumController::class, 'togglePin'])->name('forum.discussion.pin');
     Route::post('/forum/poll/{pollId}/vote', [ForumController::class, 'votePoll'])->name('forum.poll.vote');
+    Route::match(['put', 'patch'], '/forum/discussion/{id}', [ForumController::class, 'updateDiscussion'])->name('forum.discussion.update');
     Route::delete('/forum/discussion/{id}', [ForumController::class, 'destroyDiscussion'])->name('forum.discussion.destroy');
+    Route::delete('/forum/comment/{id}', [ForumController::class, 'destroyComment'])->name('forum.comment.destroy');
 
     // Follow, Communities & Direct Messages
     Route::post('/profile/update', [SocialController::class, 'updateProfile'])->name('profile.update');

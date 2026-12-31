@@ -113,7 +113,7 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return in_array($this->role, ['Super Admin', 'Admin', 'Admin Program'], true);
+        return in_array(strtolower(trim((string) $this->role)), ['super admin', 'super_admin', 'admin', 'admin program', 'admin_program'], true);
     }
 
     public function isCommunityAdmin(): bool

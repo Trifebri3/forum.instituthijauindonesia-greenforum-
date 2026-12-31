@@ -12,6 +12,7 @@
          x-data="{
              menuOpen: false,
              reportOpen: false,
+             editOpen: false,
              liked: {{ $isLiked ? 'true' : 'false' }},
              likesCount: {{ $reactionsCount }},
              favorited: {{ $isFavorited ? 'true' : 'false' }},
@@ -103,10 +104,25 @@
                             @endif
                             <button type="button" @click="reportOpen = !reportOpen; menuOpen = false" class="w-full text-left px-3.5 py-1.5 font-semibold text-amber-700 hover:bg-amber-50 cursor-pointer">Laporkan</button>
                             @if($disc->user_id === auth()->id() || auth()->user()->isCommunityAdmin())
+                                <button type="button" @click="editOpen = !editOpen; menuOpen = false" class="w-full text-left px-3.5 py-1.5 font-semibold text-sky-700 hover:bg-sky-50 cursor-pointer">Edit Topik</button>
                                 <form action="{{ route('forum.discussion.destroy', $disc->id) }}" method="POST" onsubmit="return confirm('Hapus topik ini?')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="w-full text-left px-3.5 py-1.5 font-bold text-rose-600 hover:bg-rose-50 cursor-pointer">Hapus Topik</button>
+                                </form>
+                            @endif
+                            @if(auth()->user()->isCommunityAdmin() && $disc->user_id !== auth()->id())
+                                <form action="{{ route('moderation.user.restrict', $disc->user_id) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="w-full text-left px-3.5 py-1.5 font-semibold text-amber-700 hover:bg-amber-50 cursor-pointer">
+                                        {{ $disc->user->is_forum_restricted ? 'Cabut Batasan Akun' : 'Batasi Akun' }}
+                                    </button>
+                                </form>
+                                <form action="{{ route('moderation.user.block', $disc->user_id) }}" method="POST" onsubmit="return confirm('Blokir akun {{ $disc->user->name }} dari Green Forum?')">
+                                    @csrf
+                                    <button type="submit" class="w-full text-left px-3.5 py-1.5 font-bold text-rose-700 hover:bg-rose-50 cursor-pointer">
+                                        {{ $disc->user->is_blocked ? 'Buka Blokir Akun' : 'Blokir Akun' }}
+                                    </button>
                                 </form>
                             @endif
                         @endauth
@@ -125,6 +141,21 @@
                 <a href="{{ route('forum.public.show', $disc->slug) }}" class="block text-sm font-black text-slate-900 hover:text-emerald-700 transition">{{ $disc->title }}</a>
                 <p class="text-[13px] text-slate-700 leading-relaxed whitespace-pre-line">{{ $disc->content }}</p>
             </div>
+
+            @auth
+                @if($disc->user_id === auth()->id() || auth()->user()->isCommunityAdmin())
+                    <form x-show="editOpen" style="display:none;" action="{{ route('forum.discussion.update', $disc->id) }}" method="POST" class="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2 text-xs">
+                        @csrf
+                        @method('PATCH')
+                        <input type="text" name="title" value="{{ $disc->title }}" required class="w-full px-3 py-2 rounded-xl border border-sky-200 bg-white font-bold">
+                        <textarea name="content" rows="3" required class="w-full px-3 py-2 rounded-xl border border-sky-200 bg-white">{{ $disc->content }}</textarea>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" @click="editOpen = false" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 font-semibold">Batal</button>
+                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-700 text-white font-bold">Simpan Perubahan</button>
+                        </div>
+                    </form>
+                @endif
+            @endauth
 
             <!-- Hashtags -->
             @if($disc->hashtags->count() > 0)

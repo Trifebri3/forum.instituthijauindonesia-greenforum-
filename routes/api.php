@@ -38,8 +38,10 @@ Route::prefix('v1/forum')->group(function () {
 
         // Discussions, Comments, Polls, Reactions
         Route::post('/discussions', [ForumApiController::class, 'storeDiscussion']);
+        Route::match(['put', 'patch'], '/discussions/{id}', [ForumApiController::class, 'updateDiscussion']);
         Route::delete('/discussions/{id}', [ForumApiController::class, 'destroyDiscussion']);
         Route::post('/discussions/{id}/comments', [ForumApiController::class, 'storeComment']);
+        Route::delete('/comments/{id}', [ForumApiController::class, 'destroyComment']);
         Route::post('/discussions/{id}/reactions', [ForumApiController::class, 'toggleReaction']);
         Route::post('/discussions/{id}/repost', [ForumApiController::class, 'repostDiscussion']);
         Route::post('/discussions/{id}/favorite', [ForumApiController::class, 'toggleFavorite']);
@@ -51,6 +53,8 @@ Route::prefix('v1/forum')->group(function () {
         Route::post('/communities/{id}/join', [ForumApiController::class, 'toggleJoinCommunity']);
         Route::post('/users/{userId}/follow', [ForumApiController::class, 'toggleFollow']);
         Route::post('/users/{userId}/block', [ForumApiController::class, 'toggleBlockUser']);
+        Route::post('/admin/users/{userId}/block', [ForumApiController::class, 'adminToggleBlockUser']);
+        Route::post('/admin/users/{userId}/restrict', [ForumApiController::class, 'adminToggleRestrictUser']);
 
         // Direct Messages
         Route::get('/messages', [ForumApiController::class, 'listMessages']);
