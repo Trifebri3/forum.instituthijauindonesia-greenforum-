@@ -33,24 +33,38 @@ class AuthController extends Controller
         return redirect()->away(config('services.portal.url') . '/auth/google?intended=forum');
     }
 
+    public function redirectToInPortal()
+    {
+        $inUrl = rtrim((string) config('services.in_portal.url', 'https://in.instituthijauindonesia.or.id'), '/');
+        return redirect()->away($inUrl . '/sso/forum');
+    }
+
     /**
-     * Handshake SSO dari Portal Utama (program.instituthijauindonesia.or.id).
+     * Handshake SSO dari Portal Utama (program.instituthijauindonesia.or.id) atau IN Portal.
      */
     public function ssoCallback(Request $request)
     {
         $token = trim((string) $request->query('token', ''));
+        $issuer = (string) $request->query('issuer', '');
         if ($token === '') {
             return redirect()->route('login')->with('error', 'Token SSO tidak ditemukan.');
         }
 
-        $portalUrl = config('services.portal.url');
-        $apiKey = config('services.portal.api_key');
+        $isInPortal = $issuer === 'in';
+        $portalUrl = $isInPortal
+            ? rtrim((string) config('services.in_portal.url', 'https://in.instituthijauindonesia.or.id'), '/')
+            : config('services.portal.url');
+        $apiKey = $isInPortal
+            ? (string) config('services.in_portal.api_key', '')
+            : config('services.portal.api_key');
 
         try {
-            $response = Http::timeout(10)
+            $response = Http::withoutVerifying()
+                ->timeout(10)
                 ->withHeaders([
                     'Accept' => 'application/json',
                     'X-LMS-API-KEY' => $apiKey,
+                    'X-IN-API-KEY' => $apiKey,
                 ])
                 ->post($portalUrl . '/api/sso/validate', [
                     'token' => $token,

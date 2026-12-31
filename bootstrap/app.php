@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'forum.jwt' => \App\Http\Middleware\VerifyForumJwt::class,
+            'forum.jwt.optional' => \App\Http\Middleware\OptionalForumJwt::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

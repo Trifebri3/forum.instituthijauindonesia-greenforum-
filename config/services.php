@@ -42,4 +42,9 @@ return [
         'jwt_ttl' => (int) env('FORUM_JWT_TTL', 3600),
     ],
 
+    'in_portal' => [
+        'url' => rtrim((string) env('IN_PORTAL_URL', 'https://in.instituthijauindonesia.or.id'), '/'),
+        'api_key' => (string) env('IN_PORTAL_API_KEY', env('PORTAL_API_KEY', '')),
+    ],
+
 ];

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ForumController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\ModerationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\RadarController;
@@ -20,11 +21,19 @@ Route::get('/communities', [SocialController::class, 'communities'])->name('comm
 Route::get('/communities/{slug}', [SocialController::class, 'showCommunity'])->name('communities.show');
 Route::get('/u/{username}', [SocialController::class, 'profile'])->name('profile.show');
 
+// Google Play Legal, Privacy, Account Deletion & App Links
+Route::get('/privacy-policy', [LegalController::class, 'privacy'])->name('legal.privacy');
+Route::get('/terms', [LegalController::class, 'terms'])->name('legal.terms');
+Route::get('/delete-account', [LegalController::class, 'deleteAccountForm'])->name('legal.delete-account');
+Route::post('/delete-account', [LegalController::class, 'deleteAccountSubmit'])->name('legal.delete-account.submit');
+Route::get('/.well-known/assetlinks.json', [LegalController::class, 'assetLinks'])->name('legal.assetlinks');
+
 // SSO & Auth Routes
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'processLocalLogin'])->name('login.local');
 Route::get('/auth/portal', [AuthController::class, 'redirectToPortalSso'])->name('login.portal');
 Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('login.google');
+Route::get('/sso/in', [AuthController::class, 'redirectToInPortal'])->name('sso.in');
 Route::get('/sso/callback', [AuthController::class, 'ssoCallback'])->name('sso.callback');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
